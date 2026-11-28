@@ -76,6 +76,9 @@ echo "$BASE_CSS" > "$BUILD/base.css"
 
 # (gtk-3.0/thumbnail.png, the Themes chooser preview, is written by gen_assets.py)
 
+# the desktop theme (Themes > Desktop): Cinnamon's panel, start button, window list and tray
+$PY tools/gen_cinnamon.py "$OUT/cinnamon" "${MS[@]}"
+
 cat > "$OUT/index.theme" <<EOF
 [Desktop Entry]
 Type=X-GNOME-Metatheme

@@ -1,44 +1,38 @@
 # TODO
 
-Both themes have been measured against real XP screenshots and match, except as listed below. The widget tests check what matches.
+Both themes match real XP screenshots except as listed below. The tests check what matches.
 
 ## Open
 
-- [ ] Luna: a Cinnamon extension for XP's window icon and left-aligned title. A theme can't draw either: muffin 6.6.3's `meta_frame_layout_draw_with_style()` (`src/ui/theme.c`) never draws `mini_icon`, and it always centres the title.
-  - It draws over each decorated window's title bar (`xp-luna-for-mint/extension/`, one JS file plus `metadata.json`):
-    - the app icon, 16×16 at 6,6 (from `Cinnamon.WindowTracker`, else the window's icon); a click opens the window menu, a double-click closes the window;
-    - the title in Trebuchet MS Bold 10pt, CaptionText (InactiveCaptionText when inactive), with a `1px 1px` TextShadowColor shadow, ellipsised before the buttons;
-    - it follows move, resize and maximize (26px caption), and is hidden for fullscreen, undecorated and CSD windows.
-  - While it's on, Muffin's own title is hidden (`label.title { color: transparent; text-shadow: none; }`).
-  - Still to do: README install steps, then a `test/screenshot.sh` check, with the title included in `test/compare.py`'s caption check.
-  - Being an overlay, it may lag a frame behind during open/close animations.
+- [ ] Luna: a Cinnamon extension (`xp-luna-for-mint/extension/`) for XP's window icon and left-aligned title, which Muffin can't draw. Works; still needs README install steps and a `test/screenshot.sh` check. May lag a frame in open/close animations.
+- [ ] Luna desktop: third-party applets keep their own colours; perhaps an XP-layout start menu applet.
+- [ ] Luna desktop, untested: the sound applet's devices and the calendar's events (no audio or calendar on Xvfb); the sound player, audio device chooser and other switcher styles (scratch shots only).
+- [ ] Remove the keyboard label's `min-width: 1.5em` (`gen_cinnamon.py`) once [linuxmint/cinnamon#14184](https://github.com/linuxmint/cinnamon/issues/14184) is fixed.
 
 ## Known limits
 
 Both themes:
-- Muffin doesn't say whether a window is resizable, so every window gets one frame size. Luna gives every window a dialog's frame: 3px sides and a 29px caption, where resizable windows have 4px and 30px. Classic gives every window a resizable window's 4px frame, where dialogs have 3px and no Active/InactiveBorder ring.
-- Places bar: GTK puts each place's icon beside its label; XP stacks them.
-- Slider end ticks: the first and last marks are drawn long, so an app that leaves out the end values gets its outermost marks long instead.
-- Menus without shortcuts are 8px wider than XP's: GTK 3's CSS can't tell them from menus with shortcuts.
-- Focus rectangles:
-  - Classic's, like Luna's, are GTK's dotted outline in XP's colour and place, shown only after keyboard use, as on XP.
-  - Unlike XP, a check box's is around the box and label (XP: the label only).
-  - A top tab's is 3px above the page's line (XP: 2px). Luna's is also 2px in on the left (XP: 3px), since a CSS outline can't be moved on one side alone.
+- One frame size for every window: Luna's a dialog's (3px), Classic's a resizable window's (4px).
+- Places bar: icons beside their labels (XP stacks them).
+- Slider end ticks are long even when an app leaves out the end values.
+- Menus without shortcuts are 8px wider than XP's.
+- Focus rectangles: GTK's dotted outline in XP's colour, a pixel or so off XP's place.
 
 Luna:
-- The drop-down list's button is up to 3 levels off in its middle row.
-- Vertical progress bars are unverified: no stock XP dialog has one.
-- Hovered links keep their colour. XP's lighter blue (66 142 255) is Explorer's own, not in luna.msstyles.
+- The drop-down button's middle row is up to 3 levels off; vertical progress bars are unverified.
+- Hovered links keep their colour (XP's lighter blue isn't in luna.msstyles).
+- Desktop: no pressed state for Quick Launch or the start menu (Cinnamon never sets `:active`).
+- Desktop: dialogs of other sizes have their frame stretched by St (up to 8 levels); the end-session dialog's pressed tiles are an approximation.
 
 Classic:
-- The caption has no icon (Muffin draws none), so the gradient starts at the frame. Cairo can't round the gradient the way GradientFill does: 63–96% of its pixels are exact, the rest 1 level off.
-- Links use Hilight unless the scheme file has `HotTrackingColor` (XP's is `0 0 128`, under `[Control Panel\Colors]`; `reg query "HKCU\Control Panel\Colors" /v HotTrackingColor`).
-- Calendar: GTK sizes the month arrows itself (about 8×14, not XP's 20×16), and has no today box or "Today:" line.
-- A spin button taller than 23px keeps its halves at the field's ends; XP splits the height evenly.
-- A scheme with a thick border and a short caption gets its caption buttons 1px high (the build warns).
-- Focus rectangles: softer round dots in one colour, at GTK's spacing; none on drop-down lists; around the whole tree view row (XP: the text).
-- Fonts: the title uses the scheme's caption font; everything else uses the desktop's font setting (XP's is Tahoma 8pt, see README).
+- No caption icon; the gradient is 63–96% exact, the rest 1 level off.
+- Links use Hilight unless the scheme has `HotTrackingColor`.
+- Calendar: GTK's small month arrows; no today box.
+- Spin buttons taller than 23px keep their halves at the ends.
+- A thick border with a short caption puts the buttons 1px high (the build warns).
+- Focus rectangles: one-colour dots; none on drop-down lists; the whole tree view row.
+- Fonts: the caption font from the scheme, the rest from the desktop.
 
 ## Not XP (GTK-only, drawn in XP's style)
 
-Switches; expanders (a tree view's triangle); level bars (as progress bars); header bars (as toolbars); info bars (one scheme colour per message type, as in Luna); stack switchers (joined push buttons); vertical spin buttons (field-wide arrow buttons above and below); the faint hover wash on list rows.
+Switches, expanders, level bars, header bars, info bars, stack switchers, vertical spin buttons, list row hover.

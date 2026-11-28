@@ -28,11 +28,17 @@ printf '[Settings]\ngtk-theme-name=%s\n' "$THEME" > "$XDG_CONFIG_HOME/gtk-3.0/se
 export DISPLAY=:97
 SCALE="${SCALE:-1}"
 Xvfb $DISPLAY -screen 0 $((640 * SCALE))x$((400 * SCALE))x24 -nolisten tcp 2>/dev/null &
-sleep 1
+for _ in $(seq 100); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.05; done
 
 dbus-run-session -- bash -s "$OUT" "$THEME" "$CLIENT" "$PX" "$PY" "$PRESS" "${TITLE_FONT:-DejaVu Sans Bold 9}" "$SCALE" <<'INNER'
 set -euo pipefail
 OUT="$1" THEME="$2" CLIENT="$3" PX="$4" PY="$5" PRESS="$6" TITLE_FONT="$7" S="$8"
+until_ok() {   # what command...: run it until it succeeds, up to 20s (no fixed sleeps: each step waits for X)
+  local what=$1; shift
+  for _ in $(seq 400); do "$@" >/dev/null 2>&1 && return; sleep 0.05; done
+  echo "muffin-shots: timed out waiting for $what" >&2; exit 1
+}
+settle() { sleep 0.3; }   # Muffin's repaint after a change X can't report
 gsettings set org.cinnamon.desktop.interface gtk-theme "$THEME"
 gsettings set org.cinnamon.desktop.wm.preferences button-layout ':minimize,maximize,close'
 gsettings set org.cinnamon.desktop.wm.preferences titlebar-font "$TITLE_FONT"
@@ -41,36 +47,38 @@ xsetroot -solid '#004e98'
 if [ "$S" != 1 ]; then
   printf 'Gdk/WindowScalingFactor %s\nGdk/UnscaledDPI 98304\n' "$S" > "$OUT/xsettingsd.conf"
   xsettingsd -c "$OUT/xsettingsd.conf" 2>/dev/null &
-  sleep 1
+  until_ok xsettingsd xprop -root _XSETTINGS_SETTINGS
 fi
 muffin --replace --x11 > "$OUT/muffin.log" 2>&1 &
-sleep 3
+until_ok muffin wmctrl -m
 
+managed() { wmctrl -l | grep -q " $1\$"; }
 xmessage -bg "$CLIENT" -title Calculator -geometry $((254 * S))x$((200 * S))+$((40 * S))+$((40 * S)) "focused" &
-sleep 1
+until_ok "the focused window" managed Calculator
 xmessage -bg "$CLIENT" -title "Inactive window" -geometry $((254 * S))x$((120 * S))+$((330 * S))+$((40 * S)) "unfocused" &
-sleep 1
+until_ok "the unfocused window" managed "Inactive window"
 FOCUS=$(xdotool search --name '^Calculator$' | head -1)
-xdotool windowactivate --sync "$FOCUS" 2>/dev/null || true
-sleep 1
+until_ok "focus" bash -c "xdotool windowactivate $FOCUS; [ \"\$(xdotool getactivewindow)\" = $FOCUS ]"
+settle
 import -window root "$OUT/windows.png"
 
 xdotool mousemove "$PX" "$PY"
-sleep 1
+settle
 import -window root "$OUT/hover.png"
 if [ -n "$PRESS" ]; then
   xdotool mousedown 1
-  sleep 1
+  settle
   import -window root "$OUT/pressed.png"
   xdotool mousemove $((600 * S)) $((380 * S))
-  sleep 0.5
+  settle
   xdotool mouseup 1
-  sleep 0.5
+  settle
 fi
 xdotool mousemove $((600 * S)) $((380 * S))
 
 wmctrl -r Calculator -b add,maximized_vert,maximized_horz
-sleep 1
+until_ok "maximize" bash -c "xprop -id $FOCUS _NET_WM_STATE | grep -q MAXIMIZED_HORZ"
+settle
 import -window root "$OUT/maximized.png"
 INNER
 

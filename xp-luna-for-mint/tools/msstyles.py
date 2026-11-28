@@ -274,7 +274,22 @@ class Theme:
                             tiled.paste(piece, (tx, ty))
                     piece = tiled
                 else:
-                    piece = piece.resize((dx1 - dx0, dy1 - dy0), Image.NEAREST)
+                    # nearest-neighbour: growing samples each target pixel's centre (PIL's NEAREST;
+                    # frames, captions, buttons), shrinking takes line round(i * s / d), halves up,
+                    # as a squeeze does (a real XP's start button, its 33 rows drawn into 32)
+                    pw, ph = dx1 - dx0, dy1 - dy0
+                    grown = piece.resize((pw, ph), Image.NEAREST)
+                    if pw < piece.width or ph < piece.height:
+                        pick = lambda i, s_n, d_n: min(s_n - 1, (2 * i * s_n + d_n) // (2 * d_n))  # noqa: E731
+                        cols = [pick(i, piece.width, pw) if pw < piece.width else (2 * i + 1) * piece.width // (2 * pw)
+                                for i in range(pw)]
+                        rows = [pick(i, piece.height, ph) if ph < piece.height else (2 * i + 1) * piece.height // (2 * ph)
+                                for i in range(ph)]
+                        pp, gp = piece.load(), grown.load()
+                        for yy, ry in enumerate(rows):
+                            for xx, rx in enumerate(cols):
+                                gp[xx, yy] = pp[rx, ry]
+                    piece = grown
                 out.paste(piece, (dx0, dy0))
         return out
 
