@@ -1,0 +1,56 @@
+# Differences from XP
+
+Both themes match real XP screenshots except as listed below. The tests check what matches.
+
+## Known limits
+
+Both themes:
+- One frame size for every window: Luna's a dialog's (3px), Classic's a resizable window's (the scheme's, 4px on XP's).
+- Places bar: icons beside their labels (XP stacks them).
+- Slider end ticks are long even when an app leaves out the end values.
+- Menus without shortcuts are 8px wider than XP's.
+- A check box's or radio button's focus rectangle goes round the box and its label (XP's: the label only).
+- Calendar: GTK's small month arrows; today isn't marked (GTK 3 has no state for it). The desktop calendar marks it with a filled box, not XP's red circle.
+- Desktop: no pressed state for Quick Launch (Cinnamon never sets `:active` on a launcher).
+- Desktop: a notification's close button is half transparent until hovered (Cinnamon's JS sets its opacity; XP's is always solid).
+- Desktop: the start menu keeps Cinnamon's layout: one header across the whole menu, and the user's name can't sit beside the picture.
+- Desktop: Alt-Tab is Cinnamon's layout (XP shows one title, in a sunken box under the icons); the slider's thumb is a circle (Cinnamon draws it).
+
+Luna:
+- The drop-down button's middle row is up to 3 levels off; vertical progress bars are unverified (no XP shot shows one).
+- Hovered links keep their colour (XP's lighter blue isn't in luna.msstyles).
+- A selected tab's focus rectangle is 1px off on two sides (2px in on the left where XP has 3; 3px above the page's line where XP has 2).
+- Desktop: a crowded window button's middle is shrunk smoothly by St, within 4 levels of XP's.
+- Desktop: the start menu's scroll thumb: its middle within 6 levels; its gripper is sharp only when the thumb's length is even.
+- Desktop: the end-session dialog isn't in luna.msstyles (it is msgina's): it is rebuilt from luna.msstyles' nearest colours, and its pressed tiles are an approximation.
+
+Classic:
+- No caption icon; the gradient is 63–96% exact, the rest 1 level off.
+- Links use Hilight unless the scheme has `HotTrackingColor`.
+- Spin buttons taller than 23px keep their halves at the ends.
+- A thick border with a short caption puts the buttons 1px high (the build warns).
+- Focus rectangles: one-colour dots; none on drop-down lists; the whole tree view row.
+- Fonts: the caption font from the scheme, the rest from the desktop.
+- Desktop: the focused window button's checkerboard is drawn at XP's 160×28 (St stretches a picture smoothly): crowded buttons and other panel heights blur it.
+- Desktop: the start menu has Cinnamon's symbolic icons (XP's are 16-colour tiles), and the user's name is centred over the sidebar (XP's is 10px from the left).
+- Desktop: the start menu's scroll thumb has a fractional length, so its bottom edge is blended.
+
+## Deliberate differences
+
+Choices, not limits: XP does these otherwise.
+
+Both themes:
+- Focus rectangles are GTK's dotted outline in XP's colour (XP's XOR pattern would show on every mouse click).
+- Desktop: the start button is logo only (the Cinnamon logo; no "Start", no Windows flag).
+- Desktop: greyed text in applet menus is the title bar's blue (`MENU_GRAY`).
+- Desktop: dialogs have no caption; notifications and the on-screen displays are tray balloons.
+
+Luna:
+- Desktop: dialogs are a raised 3D edge round Btnface, not XP's blue window frame.
+- Desktop: the end-session dialog's buttons are glyph-less power tiles, not XP's big icon buttons.
+
+## Not XP (GTK-only, drawn in XP's style)
+
+Switches, expanders, level bars, header bars, info bars, stack switchers, vertical spin buttons, list row hover.
+
+What is still to do is in `TODO.md`.

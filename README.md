@@ -6,23 +6,28 @@ Everything is drawn from Windows XP's own theme file, `luna.msstyles`, which you
 
 ## Build
 
-With Python 3 (the build makes its own venv with Pillow):
+Two themes, built separately: **XP-Luna-for-Mint** (XP's Luna Blue) from Windows XP's `luna.msstyles`, and **XP-Classic-for-Mint** (XP's *Windows Classic style*, see [XP-Classic](#xp-classic)) from XP's `Windows Classic.theme` (`C:\WINDOWS\Resources\Themes`). Build either or both.
+
+With Python 3 (each build makes its own venv with Pillow):
 
 ```sh
-xp-luna-for-mint/build.sh --msstyles /path/to/luna.msstyles    # → xp-luna-for-mint/build/XP-Luna-for-Mint
+xp-luna-for-mint/build.sh --msstyles /path/to/luna.msstyles                  # → xp-luna-for-mint/build/XP-Luna-for-Mint
+xp-classic-for-mint/build.sh --scheme "/path/to/Windows Classic.theme"       # → xp-classic-for-mint/build/XP-Classic-for-Mint
 ```
 
-Or with Docker (BuildKit):
+Or with Docker (BuildKit), one or both in one run:
 
 ```sh
-./docker-build.sh --msstyles /path/to/luna.msstyles            # → dist/XP-Luna-for-Mint
+./docker-build.sh --msstyles /path/to/luna.msstyles                          # → dist/XP-Luna-for-Mint
+./docker-build.sh --scheme "/path/to/Windows Classic.theme"                  # → dist/XP-Classic-for-Mint
+./docker-build.sh --msstyles /path/to/luna.msstyles --scheme "/path/to/Windows Classic.theme"
 ```
 
-Docker leaves no image or container, and `luna.msstyles` is only bind-mounted, so no layer stores it. Its build cache keeps the built theme; `docker builder prune` clears it.
+Docker leaves no image or container, and your XP files are only bind-mounted, so no layer stores them. Its build cache keeps the built themes; `docker builder prune` clears it.
 
-Options:
-- `XP_MSSTYLES=PATH` instead of `--msstyles`.
-- `--base NAME` (or `$XP_BASE`): the theme for everything XP-Luna doesn't style. Default Adwaita, built into GTK. `build.sh` also takes a theme folder; Docker only GTK's built-in themes.
+Options (both themes):
+- `XP_MSSTYLES=PATH` instead of `--msstyles`, `XP_SCHEME=PATH` instead of `--scheme`.
+- `--base NAME` (or `$XP_BASE`): the theme for everything the XP themes don't style. Default Adwaita, built into GTK. `build.sh` also takes a theme folder; Docker only GTK's built-in themes.
 
 ## Install
 
@@ -40,7 +45,7 @@ For the closest match to XP:
 
 ### The taskbar
 
-The desktop theme gives Cinnamon's panel XP's taskbar: the green start button (with the Cinnamon logo, not the Windows flag), Quick Launch, the window buttons and the blue notification area. The start menu has XP's colours in Cinnamon's layout. Dialogs and the Alt-Tab switcher look like XP windows, and the log-out dialog like XP's *Turn off computer*. Applet menus are XP's raised popups, and tooltips, notifications, the calendar and the OSDs are XP's yellow balloons.
+The desktop theme gives Cinnamon's panel XP's taskbar: the green start button (with the Cinnamon logo, not the Windows flag), Quick Launch, the window buttons and the blue notification area. The start menu has XP's colours in Cinnamon's layout. Dialogs and the Alt-Tab switcher are grey boxes in XP's raised edge, and the log-out dialog looks like XP's *Turn off computer*. Applet menus are XP's raised popups, and tooltips, notifications, the calendar and the OSDs are XP's yellow balloons.
 
 A theme can't change panel or applet settings, so set these by hand:
 
@@ -65,16 +70,25 @@ gsettings set org.cinnamon.desktop.interface clock-use-24h false
 
 ## XP-Classic
 
-`xp-classic-for-mint/` builds XP-Classic-for-Mint, XP's *Windows Classic style*, for the same windows and widgets (GTK only, no desktop theme). Classic has no bitmaps; its colours come from XP's `Windows Classic.theme` (`C:\WINDOWS\Resources\Themes`):
+`xp-classic-for-mint/` builds XP-Classic-for-Mint, XP's *Windows Classic style*, for the same windows, widgets and desktop: the grey taskbar with its raised buttons and sunken tray, the start menu, dialogs, menus and balloons in Classic's colours. Classic has no bitmaps; its colours come from XP's `Windows Classic.theme` (see [Build](#build)).
+
+Install it as XP-Luna (`XP-Classic-for-Mint` in place of `XP-Luna-for-Mint`), and set up the panel as for XP-Luna's taskbar (above) with two differences: *Panel height* **28** (XP Classic's taskbar), and the start button's *Icon size* **16** (XP Classic's flag; in the menu applet's *Configure...*, as before). Cinnamon resets an icon size of 16, the setting's minimum, to its default 32 whenever it upgrades the applet's settings (after a Cinnamon update): set it again if the start button's logo grows. In a terminal: `gsettings set org.cinnamon panels-height '["1:28"]'`. For XP's text, set the desktop font to Tahoma 8 if you have it (*System Settings → Fonts*). Its glyphs are drawn by the build, from no Microsoft fonts or bitmaps; `test/synthetic.theme` is a fake scheme for the tests.
+
+## Tests
+
+Each theme's `test/` compares it with XP's parts, drawn from `luna.msstyles` (Luna) or from the scheme's colours (Classic), in real Muffin, GTK and Cinnamon on Xvfb. The tests check whatever the last build left in `build/`:
 
 ```sh
-xp-classic-for-mint/build.sh --scheme "/path/to/Windows Classic.theme"    # → xp-classic-for-mint/build/XP-Classic-for-Mint
-./docker-build.sh --scheme "/path/to/Windows Classic.theme"               # → dist/XP-Classic-for-Mint
+cd xp-luna-for-mint        # or xp-classic-for-mint
+test/widgets.sh            # GTK widgets
+test/screenshot.sh         # window borders in real Muffin
+test/hidpi.sh              # window borders at 1×, 2× and 3×
+test/cinnamon.sh           # the panel and its popups in real Cinnamon, at 1× and 2×; STATES="..." for some
 ```
 
-Install it as XP-Luna. For XP's text, set the desktop font to Tahoma 8 if you have it (*System Settings → Fonts*). Its glyphs are drawn by the build, from no Microsoft fonts or bitmaps; `test/synthetic.theme` is a fake scheme for the tests.
+They need (Debian/Mint): `xvfb imagemagick x11-utils xdotool wmctrl xsettingsd muffin cinnamon cinnamon-settings-daemon libglib2.0-bin python3-gi python3-gi-cairo gir1.2-gtk-3.0`. The sound and calendar states of `test/cinnamon.sh` also need `pulseaudio pulseaudio-utils evolution-data-server gir1.2-ecal-2.0 gir1.2-edataserver-1.2 gir1.2-ical-3.0`: they run a fake sound server, a fake media player and a local calendar, nothing of yours. Classic's tests also run with `test/synthetic.theme`, its fake scheme, so they work without XP's file.
 
-What is still unverified or different from XP is in `TODO.md`. `shared/` holds the code both themes use.
+How the themes differ from XP is in `DIFFERENCES.md`, what is still to do in `TODO.md`. `shared/` holds the code both themes use.
 
 ## Legal
 

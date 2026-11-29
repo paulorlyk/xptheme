@@ -13,8 +13,8 @@ run() {   # scale state
   build/venv/bin/python -I test/cinnamon_compare.py "$OUT/$2@$1.png" "$2" "$1" || fail=1
 }
 for scale in 1 2; do
-  for state in normal hover-start hover-launcher crowded menu-open attention dialog run-dialog end-session password-dialog restart-osd alt-tab panel-menu tooltip notification volume-osd badge calendar menu-slider workspace-osd resize-popup menu-checks; do run $scale $state; done
+  for state in ${STATES:-normal hover-start hover-launcher crowded menu-open attention dialog run-dialog end-session password-dialog restart-osd alt-tab panel-menu tooltip notification volume-osd badge calendar menu-slider workspace-osd resize-popup menu-checks sound-devices sound-player audio-chooser calendar-events alt-tab-icons alt-tab-thumbnails alt-tab-icons-preview alt-tab-preview alt-tab-coverflow alt-tab-timeline}; do run $scale $state; done
 done
-run 3 normal
+[ -n "${STATES:-}" ] || run 3 normal
 [ $fail = 0 ] && echo "all ok" || echo "FAILED"
 exit $fail

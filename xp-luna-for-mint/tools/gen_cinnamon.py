@@ -42,10 +42,8 @@ The settings a theme can't make (README): panel height 30px; 16px colour icons i
 right zones; the menu applet's custom icon (cinnamon-symbolic, 18px) and no label; the window
 list applet instead of the grouped one.
 """
-import re
 import subprocess
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # python -I omits the script dir
@@ -53,9 +51,11 @@ sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "shared/tools"))
 import msstyles  # noqa: E402
 from gen_tooltips import INFO_BK, INFO_TEXT  # noqa: E402
 from xpcommon import SHADOW  # noqa: E402
-from PIL import Image, ImageChops, ImageDraw, ImageFont  # noqa: E402
+import stcss  # noqa: E402
+from stcss import (BALLOON_CORNER, BALLOON_PAD, BALLOON_RADIUS, BALLOON_TAIL, BALLOON_TAIL_RIGHT,  # noqa: E402,F401
+                   DEFAULT_CSS, LOGO_SVG, pixel_svg, st_slices, svg_mask)
+from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
-DEFAULT_CSS = "/usr/share/cinnamon/theme/cinnamon.css"   # Cinnamon's own theme, the base
 PANEL_H = 30            # XP's taskbar
 START_ICON_X, START_ICON = 8, 18  # the logo in the flag's place
 # logo only: XP sizes the button to its content (ContentMargins: 24px after it), squeezing the sizing margins
@@ -63,8 +63,7 @@ START_W, START_DRAWN_H = START_ICON_X + START_ICON + 24, 32   # 50; XP draws it 
 START_GAP = 5           # between the start button and the first window button
 QUICK_W = 23            # a Quick Launch button (TaskBar::Toolbar.Button), full height, side by side
 QUICK_ICON_X = 3        # its 16px icon, 7px down (centred)
-QUICK_GAP = (2, 2)      # start button to the first, the last to the first window button (closer than XP's 7
-                        # and 6: the user's choice)
+QUICK_GAP = (7, 6)      # start button to the first, the last to the first window button (XP's)
 MENU_PANE_W = 160       # the start menu pictures' width (St stretches their middles)
 MENU_USER_H, MENU_LOGOFF_H = 64, 40   # StartPanel.UserPane's and .Logoff's DefaultPaneSize heights
 MENU_HEAD_H = 100       # the header across the menu: the user box (64px picture, name) and the orange line
@@ -73,10 +72,9 @@ MENU_USER_BLOCK = 76    # the user widget: the 52px picture, Cinnamon's 6px spac
 MENU_RIGHT_EDGE = 4     # StartPanel.PlacesList's right edge columns
 MENU_SEARCH_H = 36      # the search row (Cinnamon's entry), centred on the log-off bar; the system
                         # buttons "alongside the search bar" end it on the right, as XP's Log Off and Turn Off
-DIALOG_W = 400          # Cinnamon's modal dialogs, as XP windows at one fixed width: St stretches a
-                        # border image smoothly, and the caption's middle is three bands
-DIALOG_SIDE = 3         # a dialog's frame (as gen_assets: XP's fixed dialog frame)
-DIALOG_MID = 64         # the frame picture's middle rows (all alike, so St stretches them exactly)
+DIALOG_W = 400          # Cinnamon's modal dialogs, at one fixed width (Cinnamon's are in em): two buttons XP's 75px
+DIALOG_SIDE = 3         # a dialog's inset from its edge: the 2px raised edge (menu-edge.svg) and 1px of face
+DIALOG_MID = 64         # the end-session picture's middle rows (all alike, so St stretches them exactly)
 DIALOG_PAD = 6          # the content's inset: the title here, everything else twice this (XP's ~7 DLU)
 # the log-out / restart / shut-down dialog, in the style of XP's "Turn off computer" (msgina's, not in
 # luna.msstyles; its look rebuilt from luna.msstyles colours): a dark header with the title and the
@@ -89,8 +87,7 @@ END_LOGO = 30           # the Cinnamon logo, white, END_LOGO_RIGHT from the righ
 END_LOGO_RIGHT = 8
 END_TITLE = (11, 11)    # the title's text: x, y in the header
 INFO_PAD = (15, 12)     # an info message's text inside its frame: top/bottom, sides
-PROMPT_H = 261          # the password dialog's height with one user and the password field (its picture is drawn at it)
-INFO_H = 48             # its least height (one line in Cinnamon's 1.2em bold), which its picture is drawn at
+INFO_H = 48             # an info message's least height (one line in Cinnamon's 1.2em bold)
 SCROLL_W, SCROLL_PIC = 17, 40   # XP's scroll bar width (SysMetrics ScrollbarWidth); its pictures' height
 SCROLL_MIN = 17         # the thumb's least height
 PLAYER_BUTTONS = (18, 16)   # the sound applet's player buttons (Cinnamon's sizes: controls, :small)
@@ -103,12 +100,7 @@ SLIDER_H, SLIDER_TRACK, SLIDER_HANDLE, SLIDER_PIC = 22, 6, 7, 64   # XP's trackb
 SLIDER_FILL = 4         # the fill's height: the track's inner rows
 SLIDER_COLOUR = "Highlight"   # the handle's system colour (the fill is the thumb's green accent)
 MENU_GRAY = "ActiveCaption"   # greyed text in applet menus: the title bar's blue (the user's choice; the GTK theme's is GrayText)
-BALLOON_RADIUS = 7      # XP's balloon tip (a real XP's tray balloons): corners, 1px black border,
-BALLOON_PAD = (6, 11, 9, 11)   # its contents' inset inside the border (top, right, bottom, left)
 BALLOON_CLOSE = 14      # ToolTip.Close
-BALLOON_CORNER = ((5, 9999), (3, 5), (2, 3), (1, 2), (1, 1), (0, 1))   # a balloon corner's line, per row from the
-                        # edge: its first and last pixel in from the side (a real XP's; further rows: the side's)
-BALLOON_TAIL, BALLOON_TAIL_RIGHT = 20, 15   # its tail's height; its straight side, in from the right edge
 BALLOON_PIC = 80        # the calendar's balloon picture's width and body height (slices around a uniform middle)
 CALENDAR_DAY_RADIUS = 4   # the calendar's today box
 CHECK_SIZE = 13         # XP's check box and radio button
@@ -132,14 +124,12 @@ TASK_ICON_X = 10        # its icon, 16px, vertically centred
 TASK_TEXT_GAP = 3       # icon to title (the title's first pixel 30px in)
 TASK_TEXT_RIGHT = 8     # a cut title ends this far before the edge: the button's ContentMargins (4)
                         # + the toolbar's padding (4); a real XP's "Untitled - Not..." ends 12px in
-TASK_SHIFT = 4          # the icon this much left of XP's place and a cut title's "..." this much right (the
-                        # user's choice; 0: XP's, measured)
+TASK_SHIFT = 0          # the icon this much left of XP's place and a cut title's "..." this much right (0: XP's,
+                        # measured, the user's choice)
 TRAY_ICONS_X = 14       # where the first applet's box starts in the tray picture: 5px inside
                         # TrayNotify.Background's content margin (19), for Cinnamon's wider applets
 APPLET_PAD = (1, 4)     # each right-zone applet's padding (tray icons, the clock): top, sides
 TRAY_IMAGE_W = 2048     # the tray picture's width: wider than any right zone
-# the logo, read from the installed Cinnamon at build time (GPL artwork: never copied into the repo)
-LOGO_SVG = "/usr/share/icons/hicolor/scalable/apps/cinnamon-symbolic.svg"
 THUMB_W, THUMB_H = 250, 60      # the Themes chooser shows it 125px wide: exactly half size
 THUMB_TASK_W = 62               # its one window button (XP's own rules stretch it); the tray gets the rest
 
@@ -149,67 +139,8 @@ def hexrgba(v):
 
 
 def balloon(w, h, tail=True):
-    """XP's tray balloon, w x h (the tail's BALLOON_TAIL rows included when `tail`), as a real XP's
-    (screenshots): INFO_BK in a 1px INFO_TEXT line, corners of BALLOON_CORNER's profile, and the tail
-    from the bottom edge, its straight side BALLOON_TAIL_RIGHT from the right edge, its other a
-    2px-stepped diagonal down to it, BALLOON_TAIL rows tall."""
-    img = Image.new("RGBA", (w, h))
-    px = img.load()
-    bh = h - BALLOON_TAIL if tail else h
-    face, line = hexrgba(INFO_BK), hexrgba(INFO_TEXT)
-    for y in range(bh):
-        dy = min(y, bh - 1 - y)
-        a, b = BALLOON_CORNER[dy] if dy < len(BALLOON_CORNER) else (0, 0)
-        for x in range(w):
-            dx = min(x, w - 1 - x)
-            if dx >= a:
-                px[x, y] = line if dx <= b else face
-    if tail:
-        tr = w - 1 - BALLOON_TAIL_RIGHT          # the straight side's column
-        tl = tr - BALLOON_TAIL + 1               # the diagonal's first column at the bottom line
-        for x in range(tl + 1, tr):
-            px[x, bh - 1] = face
-        for r in range(1, BALLOON_TAIL + 1):
-            y = bh - 1 + r
-            for x in range(tl + r - 1, tr + 1):
-                px[x, y] = line if x in (tl + r - 1, tl + r, tr) else face
-    return img
-
-
-def pixel_svg(img):
-    """`img` as an SVG of pixel-sized rectangles (each row's runs of one colour, merged down
-    while the run below is the same). St draws a PNG enlarged with smoothing on a 2x/3x screen,
-    blurring it and fringing its transparent edges; an SVG it rasterises at the screen's scale,
-    and whole-pixel rectangles come out exactly as nearest-neighbour doubling would."""
-    img = img.convert("RGBA")
-    w, h = img.size
-    px = img.load()
-    runs = []                                        # per row: [x0, x1, colour]
-    for y in range(h):
-        row, x = [], 0
-        while x < w:
-            c, x0 = px[x, y], x
-            while x < w and px[x, y] == c:
-                x += 1
-            if c[3]:
-                row.append((x0, x, c))
-        runs.append(row)
-    rects = []
-    for y in range(h):
-        for run in runs[y]:
-            if run is None:
-                continue
-            y1 = y + 1
-            while y1 < h and run in runs[y1]:
-                runs[y1][runs[y1].index(run)] = None
-                y1 += 1
-            rects.append((run[0], y, run[1] - run[0], y1 - y, run[2]))
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" shape-rendering="crispEdges">']
-    for x, y, rw, rh, c in rects:
-        op = "" if c[3] == 255 else f' fill-opacity="{c[3] / 255:.4f}"'
-        out.append(f'<rect x="{x}" y="{y}" width="{rw}" height="{rh}" fill="#{c[0]:02x}{c[1]:02x}{c[2]:02x}"{op}/>')
-    out.append("</svg>")
-    return "\n".join(out) + "\n"
+    """XP's tray balloon (stcss.balloon) in Windows' tooltip colours."""
+    return stcss.balloon(w, h, hexrgba(INFO_BK), hexrgba(INFO_TEXT), tail)
 
 
 def system_tiles(th):
@@ -346,11 +277,7 @@ def images(th, out):
     for kind, part in (("check", "checkbox"), ("radio", "radiobutton")):
         for name, state in (("off", 1), ("off-hot", 2), ("on", 5), ("on-hot", 6)):
             save(f"popup-{kind}-{name}", msstyles.over(th.draw("button", part, state, (CHECK_SIZE, CHECK_SIZE)), face))
-    # the dialogs (but the end-session one): no caption, the 3px frame all round (its top XP's bottom
-    # edge turned over: XP has no top edge), the body XP's window colour (Btnface)
-    save("dialog", run_frame(th, DIALOG_W, 2 * DIALOG_SIDE + DIALOG_MID))
-    save("info-osd", run_frame(th, DIALOG_W, INFO_H))   # drawn at its height: the sides exact
-    save("prompt-dialog", run_frame(th, DIALOG_W, PROMPT_H))   # likewise, the password dialog's usual height
+    # the dialogs (but the end-session one) are menu-edge.svg's raised edge round Btnface: their buttons
     for name, state in (("normal", 1), ("hot", 2), ("pressed", 3), ("disabled", 4), ("default", 5)):
         # over the body (they always are) with XP's blend: GL's rounding is 1-2 levels off in their corners
         blue = Image.new("RGBA", DIALOG_BUTTON, run_colour(th) + (255,))
@@ -389,64 +316,6 @@ def images(th, out):
             down.putalpha(alpha)
             save(f"{name}-pressed", down)
     return sizes
-
-
-def svg_mask(path, size, ss=16):
-    """An SVG's filled paths as a size x size alpha mask (even-odd fill, supersampled `ss` times),
-    or None without the file. Handles M L H V C Z (absolute and relative): enough for icons."""
-    try:
-        root = ET.parse(path).getroot()
-    except (OSError, ET.ParseError):
-        return None
-    vb = root.get("viewBox")
-    vw, vh = (float(v) for v in vb.split()[2:]) if vb else (float(root.get("width")), float(root.get("height")))
-    big = size * ss
-    sx, sy = big / vw, big / vh
-    mask = Image.new("1", (big, big), 0)
-    for el in root.iter():
-        if not el.tag.endswith("path") or not el.get("d"):
-            continue
-        toks = re.findall(r"[MmLlHhVvCcZz]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?", el.get("d"))
-        polys, poly, x, y, cmd, i = [], [], 0.0, 0.0, None, 0
-        while i < len(toks):
-            if toks[i].isalpha():
-                cmd = toks[i]; i += 1
-                if cmd in "Zz":
-                    if poly:
-                        polys.append(poly); x, y = poly[0]; poly = []
-                    continue
-            num = lambda k: float(toks[i + k])  # noqa: E731
-            rel = cmd.islower()
-            ox, oy = (x, y) if rel else (0.0, 0.0)
-            c = cmd.upper()
-            if c == "M":
-                if poly:
-                    polys.append(poly)
-                x, y = ox + num(0), oy + num(1); poly = [(x, y)]; i += 2
-                cmd = "l" if rel else "L"       # further pairs are line-tos
-            elif c == "L":
-                x, y = ox + num(0), oy + num(1); poly.append((x, y)); i += 2
-            elif c == "H":
-                x = ox + num(0); poly.append((x, y)); i += 1
-            elif c == "V":
-                y = oy + num(0); poly.append((x, y)); i += 1
-            elif c == "C":
-                p0 = (x, y)
-                p1, p2, p3 = ((ox + num(k), oy + num(k + 1)) for k in (0, 2, 4))
-                for n in range(1, 33):
-                    t = n / 32
-                    poly.append(tuple((1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * cc + t ** 3 * d
-                                      for a, b, cc, d in zip(p0, p1, p2, p3)))
-                x, y = p3; i += 6
-            else:
-                raise ValueError(f"{path}: unsupported path command {cmd}")
-        if poly:
-            polys.append(poly)
-        for poly in polys:
-            sub = Image.new("1", (big, big), 0)
-            ImageDraw.Draw(sub).polygon([(px * sx, py * sy) for px, py in poly], fill=1)
-            mask = ImageChops.logical_xor(mask, sub)
-    return mask.convert("L").resize((size, size), Image.BOX)
 
 
 def font(bold=False, italic=False, px=None):
@@ -567,12 +436,6 @@ def css(th):
     return "\n".join(out)
 
 
-def st_slices(top, right, bottom, left):
-    """A border-image's slices in the order St's painter actually uses them (see css()): CSS's top
-    is its left, and so on. Unlike the window buttons' symmetric "l r 0 l", these depend on the bug."""
-    return f"{left} {right} {top} {bottom}"
-
-
 def run_colour(th):
     """The dialogs' body: XP's window colour (Btnface)."""
     return th.color("sysmetrics", key="Btnface")[:3]
@@ -582,25 +445,6 @@ def dialog_text(th):
     """The dialogs' text: XP's WindowText (black; not in luna.msstyles' [SysMetrics]: Windows' default,
     as gen_labels' TEXT)."""
     return (0, 0, 0)
-
-
-def run_frame(th, w, h):
-    """The Run dialog, w x h: the window's 3px frame all round (FrameLeft and FrameRight drawn 4px
-    wide, the outer column clipped; FrameBottom, and turned over for the top), the body run_colour."""
-    s = DIALOG_SIDE
-    img = Image.new("RGBA", (w, h), run_colour(th) + (255,))
-    img.paste((0, 0, 0, 0), (0, 0, s, h))
-    img.paste((0, 0, 0, 0), (w - s, 0, w, h))
-    left = th.draw("window", "frameleft", 1, (s + 1, h - 2 * s)).crop((1, 0, s + 1, h - 2 * s))
-    right = th.draw("window", "frameright", 1, (s + 1, h - 2 * s)).crop((0, 0, s, h - 2 * s))
-    img.alpha_composite(left, (0, s))
-    img.alpha_composite(right, (w - s, s))
-    bottom = th.draw("window", "framebottom", 1, (w, s))
-    img.paste((0, 0, 0, 0), (0, h - s, w, h))
-    img.paste((0, 0, 0, 0), (0, 0, w, s))
-    img.alpha_composite(bottom, (0, h - s))
-    img.alpha_composite(bottom.transpose(Image.Transpose.FLIP_TOP_BOTTOM), (0, 0))
-    return img
 
 
 def end_colours(th):
@@ -641,10 +485,8 @@ def end_buttons(eb):
 
 def dialog_css(th):
     """Cinnamon's modal dialogs (confirmations, Run, authentication) as XP dialog windows with no
-    caption: the window's 3px frame all round (run_frame), the body and text the start menu's light
-    blue places list's, the title bold in the body, XP's push buttons. The log-out and shut-down
-    dialog is XP's Turn Off dialog instead (END_HEAD). Every dialog is DIALOG_W wide, so FrameBottom
-    (not uniform along its length) is never stretched (Cinnamon's widths are in em). Cinnamon's JS stretches the buttons across the row
+    caption or frame: the applet menus' 2px raised edge (menu-edge.svg) round XP's window colour (Btnface), the title bold in the body, XP's push buttons. The log-out and shut-down
+    dialog is XP's Turn Off dialog instead (END_HEAD). Every dialog is DIALOG_W wide (Cinnamon's widths are in em). Cinnamon's JS stretches the buttons across the row
     (homogeneous, x_expand); the row's padding makes two of them XP's 75px (at 1x: its 12px
     spacing isn't scaled), except in the log-out dialog, whose 2 to 5 buttons fill the row."""
     rgb = lambda c: "rgb(%d, %d, %d)" % tuple(c[:3])  # noqa: E731
@@ -662,21 +504,19 @@ def dialog_css(th):
     # each side slice one column into the middle (all alike): St samples smoothly across a stretched
     # slice's edge, which blended XP's edge column into a wider button's middle
     button = lambda name: f'border-image: url("dialog-button-{name}.svg") {st_slices(bt, br + 1, bb, bl + 1)};'  # noqa: E731
-    frame = lambda pic: f'border-image: url("{pic}.svg") {st_slices(DIALOG_SIDE + 1, DIALOG_SIDE, DIALOG_SIDE + 1, DIALOG_SIDE)};'  # noqa: E731
+    frame = lambda: 'border-image: url("menu-edge.svg") 3;'   # the 2px edge and a column into the uniform face  # noqa: E731
     return [
         "",
-        "/* modal dialogs: XP dialog windows with no caption, the frame all round, XP's window colour */",
+        "/* modal dialogs: XP's raised edge round its window colour, no caption */",
         f'{d} {{ width: {inner}px; min-width: 0; padding: {DIALOG_SIDE}px {DIALOG_PAD}px {2 * DIALOG_PAD}px {DIALOG_PAD}px; border: 0; '
-        f'border-radius: 0; background-color: transparent; box-shadow: none; color: {places_text}; {frame("dialog")} }}',
+        f'border-radius: 0; background-color: transparent; box-shadow: none; color: {places_text}; {frame()} }}',
         f"{d}.end-session-dialog, {d}.prompt-dialog {{ width: {inner}px; min-width: 0; }}",
-        f'{d}.prompt-dialog {{ {frame("prompt-dialog")} }}',
         f"{d} .dialog-content-box, .run-dialog .dialog-content-box {{ margin: 0 0 {2 * DIALOG_PAD}px 0; spacing: {2 * DIALOG_PAD}px; max-width: {inner}px; }}",
         f"{d} .message-dialog-content {{ spacing: {2 * DIALOG_PAD}px; }}",
         f".run-dialog .dialog-content-box {{ margin-bottom: 0; }}",   # no buttons below it
-        # Cinnamon's info messages ("Restarting Cinnamon...", placing a panel) look the same; DIALOG_W
-        # wide too (XP's FrameBottom isn't uniform)
+        # Cinnamon's info messages ("Restarting Cinnamon...", placing a panel) look the same, DIALOG_W wide
         f'.info-osd {{ width: {DIALOG_W - 2 * INFO_PAD[1]}px; min-height: {INFO_H - 2 * INFO_PAD[0]}px; padding: {INFO_PAD[0]}px {INFO_PAD[1]}px; border: 0; border-radius: 0; '
-        f'background-color: transparent; box-shadow: none; color: {places_text}; {frame("info-osd")} }}',
+        f'background-color: transparent; box-shadow: none; color: {places_text}; {frame()} }}',
         # the title in the body, bold, in the places list's text colour
         f"{d} .message-dialog-content .message-dialog-title, {d} .confirm-dialog-title {{ color: {places_text}; "
         f"text-shadow: none; text-align: left; font-weight: bold; font-size: 1em; height: auto; "
@@ -893,7 +733,7 @@ def popups_css(th):
 
 def switcher_css(th):
     """Cinnamon's Alt-Tab window switcher (its icon list and the thumbnail list under it; the 3D
-    styles' title) as the applet menus: XP's raised edge on Btnface, the titles ExplorerBar's blue;
+    styles' title) as the applet menus: XP's raised edge on Btnface, the titles bold black;
     the selected item outlined in MenuHilight, as XP's Alt-Tab outlines the selected icon (the
     thumbnail list's one item is always selected, so a filled highlight would fill it)."""
     rgb = lambda c: "rgb(%d, %d, %d)" % tuple(c[:3])  # noqa: E731
@@ -909,8 +749,8 @@ def switcher_css(th):
         f"{sl} .switcher-list-item-container {{ spacing: {DIALOG_PAD}px; }}",
         f"{sl} .item-box {{ padding: {DIALOG_PAD - 2}px; border: 2px solid transparent; border-radius: 0; background-color: transparent; color: {text}; }}",
         f"{sl} .item-box:outlined, {sl} .item-box:selected {{ border-color: {sm('MenuHilight')}; background-color: transparent; }}",
-        # the titles in XP's task pane heading blue (ExplorerBar.NormalGroupHead, as the GTK links), whatever the body colour
-        f"{sl} .item-box StLabel {{ color: {rgb(th.color('explorerbar', 'normalgrouphead', None, 'TextColor'))}; font-weight: bold; }}",
+        # the titles bold in the dialogs' black text
+        f"{sl} .item-box StLabel {{ color: {text}; font-weight: bold; }}",
         f".switcher-arrow {{ color: {text}; }}",
         f".thumbnail-scroll-gradient-left {{ background-gradient-start: {rgb(blue)}; background-gradient-end: {clear}; border-radius: 0; }}",
         f".thumbnail-scroll-gradient-right {{ background-gradient-start: {clear}; background-gradient-end: {rgb(blue)}; border-radius: 0; }}",
@@ -926,7 +766,6 @@ def menu_css(th):
     rgb = lambda c: "rgb(%d, %d, %d)" % tuple(c[:3])  # noqa: E731
     col = lambda part, key: rgb(th.color("startpanel", part, None, key))  # noqa: E731
     sm = lambda key: rgb(th.color("sysmetrics", key=key))  # noqa: E731
-    places = th.draw("startpanel", "placeslist", 1, (MENU_PANE_W, 8))
     hi, hi_text = sm("MenuHilight"), sm("HighlightText")
     sep = th._source("startpanel", "placeslistseparator", None, 1).getpixel((60, 0))
     psep = th._source("startpanel", "proglistseparator", None, 1).getpixel((80, 0))

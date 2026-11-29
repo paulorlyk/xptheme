@@ -26,8 +26,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(1, str(ROOT.parent / "shared/tools"))
+sys.path.insert(2, str(ROOT.parent / "shared/test"))
 import gen_cinnamon as gc  # noqa: E402
 import msstyles  # noqa: E402
+import stcheck  # noqa: E402
+from stcheck import report  # noqa: E402
 from PIL import Image  # noqa: E402
 
 H = gc.PANEL_H
@@ -43,27 +46,12 @@ SCALE = 1
 
 
 def compare(shot, ref, x0, y0, skip, device_x=False):
-    """(differing pixels, max error, total) of `ref` at (x0, y0), outside `skip` (x0, y0, x1, y1 in ref);
-    all in 1x pixels (x0 in device pixels with device_x): at SCALE the reference is enlarged and
-    every pixel of the shot compared."""
-    if SCALE != 1:
-        ref = ref.resize((ref.width * SCALE, ref.height * SCALE), Image.NEAREST)
-        x0, y0, skip = x0 if device_x else x0 * SCALE, y0 * SCALE, tuple(v * SCALE for v in skip)
-    n = bad = worst = 0
-    for y in range(ref.height):
-        for x in range(ref.width):
-            if skip[0] <= x < skip[2] and skip[1] <= y < skip[3]:
-                continue
-            e = max(abs(a - b) for a, b in zip(ref.getpixel((x, y)), shot.getpixel((x0 + x, y0 + y))))
-            n += 1
-            bad += e > 0
-            worst = max(worst, e)
-    return bad, worst, n
+    """stcheck.compare at SCALE."""
+    return stcheck.compare(shot, ref, x0, y0, skip, SCALE, device_x)
 
 
 MIDDLE_TOLERANCE = 4
 THUMB_TOLERANCE = 6   # the start menu's scroll thumb's stretched middle (see scroll_check)
-SIDE_TOLERANCE = 8      # a dialog's frame sides (see dialog())
 
 
 def crowded(th, shot, shot_path, x0, top):
@@ -201,11 +189,9 @@ def scroll_check(th, shot, shot_path):
 
 
 def dialog(th, shot, shot_path):
-    """An open modal dialog (its places from OUT.png.dialog, device pixels) as an XP dialog window
-    with no caption, DIALOG_W wide: the 3px frame all round (FrameLeft and FrameRight drawn 4px
-    wide, the outer column clipped; FrameBottom, and turned over for the top), the body the places
-    list's colour, and each button Button.PushButton over it (state 5 focused, else 1), see
-    button_check."""
+    """An open modal dialog (its places from OUT.png.dialog, device pixels), DIALOG_W wide: the applet
+    menus' raised edge round Btnface (popup_edge), the body Btnface to its bottom row, and each button
+    Button.PushButton over it (state 5 focused, else 1), see button_check."""
     out = []
     fields = open(shot_path + ".dialog").read().split()
     geo = lambda g: tuple(int(v) for v in g.rstrip("*").replace("+", ",").replace("x", ",").split(","))  # noqa: E731
@@ -213,38 +199,14 @@ def dialog(th, shot, shot_path):
     w, h = dw // SCALE, dh // SCALE
     side = gc.DIALOG_SIDE
     body = gc.run_colour(th)
-    ref = gc.run_frame(th, w, h)
     ok = w == gc.DIALOG_W
     out.append(report(ok, f"dialog {w}x{h} at device ({dx}, {dy}): {w} wide (want {gc.DIALOG_W})"))
-
-    def check(name, ref, x0, y0, regions, tolerance=0):
-        big = ref.resize((ref.width * SCALE, ref.height * SCALE), Image.NEAREST)
-        bad = n = worst = 0
-        for (x1, y1, x2, y2), skip in regions:
-            for yy in range(y1 * SCALE, y2 * SCALE):
-                for xx in range(x1 * SCALE, x2 * SCALE):
-                    if skip and skip[0] * SCALE <= xx < skip[2] * SCALE and skip[1] * SCALE <= yy < skip[3] * SCALE:
-                        continue
-                    p = big.getpixel((xx, yy))
-                    if p[3] < 255:   # the caption's rounded corners show what is behind the dialog
-                        continue
-                    e = max(abs(a - b) for a, b in zip(p[:3], shot.getpixel((x0 + xx, y0 + yy))))
-                    n += 1
-                    bad += e > tolerance
-                    worst = max(worst, e)
-        within = f" more than {tolerance} levels" if tolerance else ""
-        out.append(report(bad == 0, f"dialog {name}: {bad} of {n} px differ{within}, max {worst}"))
-
-    want = body   # the body's bottom row, inside the frame
+    # (measured from the dialog's bottom edge: its height may be half a pixel out at 2x, a label's)
+    out += popup_edge(th, lambda x, y: shot.getpixel((x, y))[:3], dx, dy, dw, dh, "dialog")
+    want = body   # the body's bottom row, inside the edge
     got = [shot.getpixel((dx + (side + 1) * SCALE + k, dy + dh - (side + 2) * SCALE)) for k in range((w - 2 * side - 2) * SCALE)]
     bad = sum(g[:3] != want for g in got)
     out.append(report(bad == 0, f"body's bottom row: {bad} of {len(got)} px not the dialogs' body colour {want}"))
-    check("frame's top (FrameBottom turned over)", ref, dx, dy, [((0, 0, w, side), None)])
-    # measured from the dialog's bottom edge: its height may be half a pixel out at 2x (a label's)
-    check("frame's bottom", ref, dx, dy + dh - h * SCALE, [((0, h - side, w, h), None)])
-    # the sides are a vertical gradient XP stretches to the window's height; St stretches the
-    # picture's smoothly, so they're within SIDE_TOLERANCE at other heights
-    check("frame's sides", ref, dx, dy, [((0, side, side, h - side), None), ((w - side, side, w, h - side), None)], SIDE_TOLERANCE)
     for i, f in enumerate(fields[2:]):
         out.append(button_check(th, shot, *geo(f), 5 if f.endswith("*") else 1, body, f"dialog button {i + 1}"))
     return out
@@ -517,9 +479,55 @@ def end_session(th, shot, shot_path):
     return out
 
 
-def report(ok, text):
-    print(("ok   " if ok else "FAIL ") + text)
-    return ok
+def extras(th, shot, shot_path, state):
+    """The parts the other states don't show: the sound applet's devices (its right-click menu) and
+    player (its menu, a player button hovered: Toolbar.Button state 2 at its size, exactly, where
+    opaque), the audio device chooser (a dialog), the calendar's events, and the other Alt-Tab
+    styles (a list: as alt-tab; coverflow and timeline: their title box in the raised edge on
+    Btnface; preview: no list). Every label shown in a popup or dialog readable on its background."""
+    hexrgb = lambda v: tuple(int(v[i:i + 2], 16) for i in (1, 3, 5))  # noqa: E731
+    px = lambda a, b: shot.getpixel((a, b))[:3]  # noqa: E731
+    face = gc.run_colour(th)
+    out = []
+    if state in ("sound-devices", "sound-player"):
+        x, y, w, h = stcheck.geo(open(shot_path + ".popup").read().split()[0])
+        out += popup_edge(th, px, x, y, w, h, state)
+    if state == "sound-devices":
+        import json
+        texts = [it["text"] for it in json.load(open(shot_path + ".labels"))]
+        out.append(report("Speakers" in texts and "Headphones" in texts, "the output devices listed (Speakers, Headphones)"))
+    if state == "sound-player":
+        f = open(shot_path + ".player").read().split()
+        bx, by, bw, bh = stcheck.geo(f[0])
+        n = bw // SCALE
+        ok = n in [p + 12 for p in gc.PLAYER_BUTTONS] and bh == bw
+        out.append(report(ok, f"hovered player button {bw}x{bh} device px (want one of {[p + 12 for p in gc.PLAYER_BUTTONS]} square)"))
+        if ok:
+            icon = (6, 6, n - 6, n - 6)   # Cinnamon's icon, in the button's 6px padding
+            bad, worst, cnt = stcheck.compare(shot, th.draw("toolbar", "button", 2, (n, n)), bx, by, icon, SCALE, True, True)
+            out.append(report(bad == 0, f"hovered player button: Toolbar.Button hot outside its icon, {bad} of {cnt} px differ, max {worst}"))
+    if state == "audio-chooser":
+        out += dialog(th, shot, shot_path)
+    if state in ("alt-tab-icons", "alt-tab-thumbnails", "alt-tab-icons-preview"):
+        out += switcher(th, shot, shot_path)
+    if state in ("alt-tab-coverflow", "alt-tab-timeline"):   # the title box only
+        x, y, w, h = stcheck.geo(open(shot_path + ".switcher").read().split()[0])
+        out += popup_edge(th, px, x, y, w, h, "switcher title")
+    if state == "alt-tab-preview":   # the windows only: Cinnamon lays no list out (its box at 0,0)
+        x, y, w, h = stcheck.geo(open(shot_path + ".switcher").read().split()[0])
+        out.append(report((x, y) == (0, 0), f"no switcher list shown (its box at {x},{y})"))
+    if state in ("sound-devices", "sound-player", "audio-chooser"):
+        out += stcheck.labels(shot_path, face)
+    if state == "calendar-events":
+        out += stcheck.labels(shot_path, hexrgb(gc.INFO_BK), {
+            "calendar-event-time-past": (hexrgb(th.sys(gc.MENU_GRAY)), f"MENU_GRAY ({gc.MENU_GRAY})"),
+            "calendar-event-countdown": (hexrgb(th.sys("ActiveCaption")), "ActiveCaption"),
+            "calendar-event-summary": ((0, 0, 0), "black")})
+    return out
+
+
+EXTRAS = ("sound-devices", "sound-player", "audio-chooser", "calendar-events", "alt-tab-icons", "alt-tab-thumbnails",
+          "alt-tab-icons-preview", "alt-tab-preview", "alt-tab-coverflow", "alt-tab-timeline")
 
 
 def main():
@@ -531,6 +539,9 @@ def main():
     width = shot.width // SCALE                    # in 1x pixels
     top = shot.height // SCALE - H
     results = []
+    if state in EXTRAS:
+        results += extras(th, shot, shot_path, state)
+        sys.exit(0 if all(results) else 1)
     if state == "calendar":
         results += calendar(th, shot, shot_path)
         sys.exit(0 if all(results) else 1)
