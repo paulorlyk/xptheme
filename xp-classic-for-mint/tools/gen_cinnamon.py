@@ -61,9 +61,11 @@ TRAY_ICONS_X = 0        # the first applet's box in from the tray box's left edg
 APPLET_PAD = (BUTTON_Y - BOTTOM, 4)   # each right-zone applet's padding: top (centred on the button row), sides
 MENU_PANE_W = 160       # the start menu pictures' width (St stretches their middles)
 MENU_LOGOFF_H = 40      # the log-off bar (as Luna's: XP's StartPanel.Logoff)
-MENU_HEAD_H = 43        # the header across the menu: the edge, a row of face, XP's 40 rows of caption
-                        # gradient (measured); the user box (MENU_USER_BLOCK) centred on it
-MENU_USER_BLOCK = 24    # the user widget: the name alone (XP has no picture: Cinnamon's is hidden)
+MENU_AVATAR = 48        # the user's picture (XP's user picture size), in a 1px ButtonHilight frame
+MENU_USER_BLOCK = MENU_AVATAR + 2 + 6 + 18   # the user widget: the framed picture, Cinnamon's 6px spacing, the name (18px)
+MENU_HEAD_H = 3 + 6 + MENU_USER_BLOCK + 6    # the header across the menu: the edge, a row of face, then the caption
+                        # gradient (XP's is 40 rows, with no picture: the user's choice to show it), the user box
+                        # (MENU_USER_BLOCK) centred on it
 MENU_SEARCH_H = 36      # the search row, centred on the log-off bar
 MENU_HEAD_W = 1024      # the menu picture's width: wider than any menu, so St only shrinks its middle
 MENU_STRETCH = 1024     # rows in the start menu pictures' stretched middles (taller than any menu: St
@@ -601,11 +603,14 @@ def menu_css(sch):
         f"background-color: transparent; border-radius: 0; border-width: 0; padding: 0 0 {system_pad}px 0; }}",
         f"{m} .appmenu-sidebar-user-box {{ height: {MENU_USER_BLOCK}px; "
         f"padding: {(MENU_HEAD_H - MENU_USER_BLOCK) // 2}px 0 {MENU_HEAD_H - MENU_USER_BLOCK - (MENU_HEAD_H - MENU_USER_BLOCK) // 2}px 0; }}",
-        # no user picture (XP's Classic start menu has none): Cinnamon sizes it from icon-size; the name
-        # TitleText, bold italic and large (XP's; Cinnamon centres it in the sidebar, XP puts it on the left)
-        f"{m} .user-icon, {m} .user-icon.user-avatar {{ icon-size: 0; border: 0; padding: 0; background-color: transparent; "
-        f"background-image: none; box-shadow: none; }}",
-        f"{m} .user-widget, {m} .user-widget.vertical {{ spacing: 0; }}",
+        # the user's picture (XP's Classic start menu has none; the user's choice): MENU_AVATAR in a 1px
+        # ButtonHilight frame, square, on Window when there is no picture (Cinnamon's placeholder icon in
+        # ButtonShadow); Cinnamon sets a picture as an inline background, which St clips inside the border.
+        # The name below it: TitleText, bold italic and large (XP's; Cinnamon centres it in the sidebar)
+        f"{m} .user-icon, {m} .user-icon.user-avatar {{ icon-size: {MENU_AVATAR}px; border: 1px solid {sy('ButtonHilight')}; "
+        f"border-radius: 0; padding: 0; background-color: {sy('Window')}; box-shadow: none; }}",
+        f"{m} .user-icon StIcon, {m} .user-icon StIcon.highlighted {{ border: 0; border-radius: 0; padding: 0; color: {sy('ButtonShadow')}; }}",
+        f"{m} .user-widget, {m} .user-widget.vertical {{ spacing: 6px; }}",
         f"{m} .user-widget-label {{ color: {title}; text-shadow: none; font-weight: bold; font-style: italic; font-size: 1.4em; }}",
         f"{m} .popup-separator-menu-item {{ margin: 3px 1px 4px 1px; }}",
         f"{m} .appmenu-sidebar-button {{ color: {sy('MenuText')}; border-radius: 0; }}",

@@ -49,6 +49,9 @@ Luna:
 - Desktop: dialogs are a raised 3D edge round Btnface, not XP's blue window frame.
 - Desktop: the end-session dialog's buttons are glyph-less power tiles, not XP's big icon buttons.
 
+Classic:
+- Desktop: the start menu shows the user's picture (XP Classic's has none), so its header is taller than XP's.
+
 ## Not XP (GTK-only, drawn in XP's style)
 
 Switches, expanders, level bars, header bars, info bars, stack switchers, vertical spin buttons, list row hover.
