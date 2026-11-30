@@ -112,8 +112,8 @@ def menu_rules(sch, assets):
     out = []
     out.append(rule(sels([bar], ("", ":backdrop")), background_color=sch.hex("MenuBar"), background_image="none",
                     border="none", box_shadow="none", padding="0 0 1px", min_height=f"{m.menu_height}px", margin="0"))
-    # Firefox paints its tab strip in the colours of widgets it keeps in a hidden window (see
-    # ../CLAUDE.md): a menu bar (window > GtkFixed > menubar), or with its own title bar (window
+    # Firefox paints its tab strip in the colours of widgets it keeps in a hidden window: a
+    # menu bar (window > GtkFixed > menubar), or with its own title bar (window
     # buttons in the strip) a header bar there; the background tabs' text is that widget's colour,
     # and the selected tab is the toolbar's. In ButtonFace the strip would vanish into the toolbar
     # (and the caption's blue looked wrong), so it is a darker grey, as Luna's: halfway from

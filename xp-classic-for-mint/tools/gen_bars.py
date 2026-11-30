@@ -52,7 +52,7 @@ def headerbar_rules(sch, assets):
     """App header bars, client-side title bars too, are toolbars: ButtonFace, the title WindowText
     (GrayText in an inactive window). Not the caption's colours: gedit's title bar is two header
     bars side by side (a paned.titlebar), which no gradient spans, and the caption's TitleText
-    on anything else is unreadable. The base theme's corner rounding is kept (../CLAUDE.md).
+    on anything else is unreadable. The base theme's corner rounding is kept.
     Firefox's title bar is styled in gen_menus."""
     hb = f"headerbar{BOOST}:not(.default-decoration)"
     face = sch.hex("ButtonFace")

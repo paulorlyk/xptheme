@@ -6,7 +6,7 @@ usage: gen_thumbnail.py <out-png> --scheme PATH
 As Luna's (gen_assets.preview): a whole 260px window (frame, caption gradient, buttons;
 classic.window) with a default push button bearing the theme's name in the client area's centre.
 
-The label is DejaVu Sans, never XP's Tahoma: XP-Classic reads no Microsoft fonts (../CLAUDE.md),
+The label is DejaVu Sans, never XP's Tahoma: XP-Classic reads no Microsoft fonts,
 and a thumbnail rendered from Tahoma would carry its glyphs. If fontconfig doesn't have DejaVu
 Sans (it substitutes another face), Pillow's own bundled font is used instead.
 """

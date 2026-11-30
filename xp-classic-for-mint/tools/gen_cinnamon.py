@@ -3,7 +3,7 @@
 
 usage: gen_cinnamon.py <out-dir> --scheme PATH
 
-Cinnamon's shell is drawn by St, not GTK (see Luna's gen_cinnamon and ../CLAUDE.md). Classic has
+Cinnamon's shell is drawn by St, not GTK (see Luna's gen_cinnamon). Classic has
 no bitmaps: every picture is a user32 edge (classic.py's rings) in the scheme's colours, written
 as a pixel SVG (stcss.pixel_svg) so St draws it crisp at 2x/3x. An edge's middle rows and columns
 are all alike, so St stretches its border images exactly at any size; only the checkerboards

@@ -3,8 +3,8 @@
 
 usage: gen_nemo.py <assets-dir> <out-css> --scheme PATH
 
-The theme's name contains "mint", so Nemo skips its theme check and with it its fallback CSS
-(see ../CLAUDE.md); these are the parts that CSS covered: the inactive pane of a split window
+The theme's name contains "mint", so Nemo skips its theme check and with it its fallback CSS;
+these are the parts that CSS covered: the inactive pane of a split window
 (ButtonFace), the rename box (a 1px WindowFrame border on Window) and the floating status bar
 (ButtonFace with a ButtonShadow border), as Luna's gen_nemo. Nemo's own desktop rules make its
 desktop window's notebook and paned transparent (the wallpaper is behind them); its selectors are

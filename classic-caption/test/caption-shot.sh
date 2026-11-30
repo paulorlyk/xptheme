@@ -1,10 +1,14 @@
 #!/bin/bash
 # Cinnamon on Xvfb with a built theme and the Classic Caption extension (classic-caption/):
-# an inactive window, a focused one whose title is too long for its caption, and a dialog
-# (windows.png), then the focused one maximized (maximized.png), then the extension switched off
-# (disabled.png: Muffin's own title). Each window but the dialog has
-# an icon; the dialog has none (as XP's). The windows are GTK windows on a ButtonFace-free
-# client colour, at the places muffin-shots.sh uses.
+# an inactive window, a focused one whose title is too long for its caption, a dialog and two
+# windows too narrow for icon and title (windows.png), then the focused one maximized
+# (maximized.png), then the extension switched off (disabled.png: Muffin's own title), then the
+# titles emptied (plain-max.png, and unmaximized, plain.png: the theme's frames with nothing on
+# the caption, what caption_compare.py diffs against). Each window but the dialog has an icon;
+# the dialog has none (as XP's). The windows are GTK windows on a ButtonFace-free client colour.
+# Also written: windows.json, maximized.json, plain.json (each window's frame and client rects,
+# in screen pixels) and titles.json (each title's Pango extents in the extension's font, logical
+# pixels), for caption_compare.py.
 # usage: [SCALE=2] [LAYOUT=':minimize,maximize,close'] [EVAL='js'] caption-shot.sh THEME-DIR OUT-DIR
 # Needs: cinnamon xvfb imagemagick xdotool x11-utils wmctrl dbus python3-gi gir1.2-gtk-3.0 (xsettingsd with SCALE)
 set -euo pipefail
@@ -67,6 +71,13 @@ else:
     win.set_icon_list([GdkPixbuf.Pixbuf.new_from_file(f"/usr/share/icons/mate/{n}x{n}/apps/accessories-text-editor.png")
                        for n in (16, 32)])
 win.set_default_size(w, h); win.move(x, y)
+import signal
+from gi.repository import GLib
+try:
+    gi.require_version("GLibUnix", "2.0"); from gi.repository import GLibUnix; on_signal = GLibUnix.signal_add
+except (ValueError, ImportError):
+    on_signal = GLib.unix_signal_add
+on_signal(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, lambda: win.set_title("") or True)   # the plain shots
 css = Gtk.CssProvider(); css.load_from_data(b"window { background: #00ff00; }")
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 900)
 win.connect("destroy", Gtk.main_quit); win.show_all(); Gtk.main()
@@ -75,25 +86,67 @@ PY
 }
 win "untitled - Paint" 40 40 254 120
 win "Dialog" 40 220 254 100 dialog
+# narrow windows: 80 has room for the icon only; 48 in Luna keeps maximize at 2x, which 1x
+# drops (Muffin decides in device pixels), with room for the icon only at 1x
+win "Narrow 80" 330 300 80 20
+win "Narrow 48" 430 300 48 20
 win "Untitled - Notepad, a title too long for its caption" 330 40 254 200
 FOCUS=$(xdotool search --name '^Untitled - Notepad' | head -1)
 until_ok "focus" bash -c "xdotool windowactivate $FOCUS; [ \"\$(xdotool getactivewindow)\" = $FOCUS ]"
 wait_js 'global.get_window_actors().filter(a => a.meta_window.get_title() && !a.meta_window.is_override_redirect()).length >= 3' "the window actors"
-xdotool mousemove $((620 * S)) $((390 * S))
+xdotool mousemove $((630 * S)) $((300 * S))   # on bare desktop: no tooltip, no hover
 # Cinnamon's start-up shroud gone (RUNNING) and the windows' map animations over
 wait_js 'let M = imports.ui.main; M.runState == M.RunState.RUNNING && [M.uiGroup, global.window_group, ...global.get_window_actors()].every(a => a.opacity == 255 && !a.get_transition("opacity"))' "the fades"
+# each window's frame and client rects (screen pixels), focus and frame type, by stable sequence
+dump() {
+  eval_js "(() => { let M = imports.gi.Meta; let out = global.get_window_actors().map(a => a.meta_window)
+    .filter(w => [M.WindowType.NORMAL, M.WindowType.DIALOG].includes(w.get_window_type())).map(w => {
+      let f = w.get_frame_rect(), c = w.frame_rect_to_client_rect(f);
+      return { id: w.get_stable_sequence(), title: w.get_title(), frame: [f.x, f.y, f.width, f.height],
+               client: [c.x, c.y, c.width, c.height], focused: w.appears_focused,
+               dialog: w.get_frame_type() == M.FrameType.DIALOG,
+               maximized: w.maximized_horizontally && w.maximized_vertically }; });
+    imports.gi.GLib.file_set_contents('$OUT/' + '$1', JSON.stringify(out)); return true; })()" >/dev/null
+}
+# the titles' Pango extents in the extension's font (Cinnamon's titlebar-font over the theme's,
+# its size divided by the window scale, a widget's layout at the screen's DPI, which GTK divides
+# by the window scale unless GDK_SCALE is 1, as in Cinnamon's process): logical pixels
+GDK_SCALE=1 python3 - "$OUT/titles.json" "$S" <<'PY'
+import gi, json, sys; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk, Gio, Pango
+font = Pango.FontDescription.from_string(Gio.Settings.new("org.cinnamon.desktop.wm.preferences").get_string("titlebar-font"))
+font.set_size(max(int(font.get_size() / int(sys.argv[2])), 1))
+out = {}
+for t in ("untitled - Paint", "Dialog", "Narrow 80", "Narrow 48", "Untitled - Notepad, a title too long for its caption"):
+    layout = Gtk.Label().create_pango_layout(t)
+    layout.set_font_description(font)
+    ink, log = layout.get_pixel_extents()
+    out[t] = {"ink": [ink.x, ink.y, ink.width, ink.height], "logical": [log.x, log.y, log.width, log.height]}
+json.dump(out, open(sys.argv[1], "w"))
+PY
 sleep 0.5
+dump windows.json
 import -window root "$OUT/windows.png"
 [ -z "${EVAL:-}" ] || eval_js "$EVAL" >&2   # EVAL='js': print a Cinnamon Eval result (debugging)
 wmctrl -r "Untitled - Notepad" -b add,maximized_vert,maximized_horz
 until_ok "maximize" bash -c "xprop -id $FOCUS _NET_WM_STATE | grep -q MAXIMIZED_HORZ"
 sleep 0.5
+dump maximized.json
 import -window root "$OUT/maximized.png"
 # switched off: Muffin's own (centred) title back, no icons left behind
 gsettings set org.cinnamon enabled-extensions "[]"
 wait_js '!imports.ui.extensionSystem.runningExtensions.includes("classic-caption@paulorlyk")' "the extension to stop"
 sleep 0.5
 import -window root "$OUT/disabled.png"
+# no titles: the theme's own frames (each window's GTK sets its title empty on SIGUSR1)
+pkill -USR1 -f '^python3 - ' || true
+until_ok "the titles emptied" bash -c "! xprop -id $FOCUS _NET_WM_NAME | grep -q Notepad"
+sleep 0.5
+import -window root "$OUT/plain-max.png"
+wmctrl -i -r $FOCUS -b remove,maximized_vert,maximized_horz
+until_ok "unmaximize" bash -c "! xprop -id $FOCUS _NET_WM_STATE | grep -q MAXIMIZED_HORZ"
+sleep 0.5
+dump plain.json
+import -window root "$OUT/plain.png"
 SESSION
 dbus-run-session -- bash "$HOMEDIR/session.sh" 2>&1 >/dev/null | grep -v -iE 'dbus-daemon|portal|xapp|gvfs|fuse|pw.conf|spi|realtime|^\s*$|glycin' >&2 || true
 grep -iE "classic-caption|extension|JS ERROR|Gjs-|Cjs-|error" "$HOMEDIR/cinnamon.log" | grep -v dbus-daemon | head -20 >&2 || true

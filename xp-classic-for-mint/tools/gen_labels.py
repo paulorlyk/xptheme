@@ -11,7 +11,7 @@ when the scheme leaves it out (XP's Windows Classic.theme does).
 GtkCalendar is comctl32's month calendar, which draws in system colours: Window with WindowText,
 the title ActiveTitle with TitleText (InactiveTitle / InactiveTitleText disabled), the weekday names in
 ActiveTitle, other months' days GrayText, the selected day ActiveTitle with TitleText, a sunken
-client edge. GTK's calendar is one CSS node drawn in parts (see ../CLAUDE.md); today isn't marked.
+client edge. GTK's calendar is one CSS node drawn in parts; today isn't marked.
 
 GTK's named colours (@theme_bg_color...) are defined too: apps' own CSS uses them. (The base
 theme's rules were compiled with its own values, so this doesn't restyle it.)

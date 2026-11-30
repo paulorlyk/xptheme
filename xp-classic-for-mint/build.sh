@@ -30,7 +30,7 @@ done
 SC=(--scheme "$(realpath "$SCHEME")")
 
 BUILD=build
-THEME=XP-Classic-for-Mint   # must contain "mint": Nemo then skips its slow theme check (see ../CLAUDE.md)
+THEME=XP-Classic-for-Mint   # must contain "mint": Nemo then skips its slow theme check
 OUT="$BUILD/$THEME"
 
 if [ ! -x "$BUILD/venv/bin/python" ]; then
