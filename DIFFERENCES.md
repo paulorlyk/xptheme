@@ -27,7 +27,7 @@ Luna:
 - Desktop: the end-session dialog isn't in luna.msstyles (it is msgina's): it is rebuilt from luna.msstyles' nearest colours, and its pressed tiles are an approximation.
 
 Classic:
-- The caption gradient is 63–96% exact, the rest 1 level off, and starts at the frame even under the caption extension's icon (XP's starts past the icon).
+- The caption gradient is 63–96% exact, the rest 1 level off, and always starts past the icon's square, as XP's does on a window with an icon: without the caption extension, and on dialogs, which XP gives no icon, it starts 1 icon square too late (the theme can't tell whether the extension runs).
 - Links use Hilight unless the scheme has `HotTrackingColor`.
 - Spin buttons taller than 23px keep their halves at the ends.
 - A thick border with a short caption puts the buttons 1px high (the build warns).

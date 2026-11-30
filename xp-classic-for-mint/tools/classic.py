@@ -233,17 +233,18 @@ def frame_geometry(sch, borders=True):
             "button": (m.caption_width - 2, m.caption_height - 4)}
 
 
-def caption_span(sch, f, w, icon=False, buttons=CAPTION_BUTTONS):
+def caption_span(sch, f, w, icon=True, buttons=CAPTION_BUTTONS):
     """Where XP's caption gradient runs, as (start, end) x in the window (measured on a real XP's
     Paint, Calculator and Display Properties): from the frame's inner edge, or past the icon's
     square (iCaptionHeight) when the window has one, to the caption's right end less one
     iCaptionWidth slot per caption button. Solid end colour from there, under the buttons.
-    Muffin never draws an icon, so the theme's caption is the icon-less one."""
+    The theme always leaves the icon's square (the caption extension's icon, or where it would be),
+    since it can't tell whether the extension runs: a window without an icon starts it late."""
     m = sch.need_metrics("the caption")
     return f + (m.caption_height if icon else 0), w - f - buttons * m.caption_width
 
 
-def window(sch, w, h, active=True, maximized=False, borders=True, pressed=None, icon=False,
+def window(sch, w, h, active=True, maximized=False, borders=True, pressed=None, icon=True,
            buttons=CAPTION_BUTTONS):
     """The non-client area of an XP Classic window, w x h, its client area ButtonFace. Maximized
     (or with no borders) the frame is off-screen. Returns an RGB image. `icon` and `buttons`

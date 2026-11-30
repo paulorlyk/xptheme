@@ -58,16 +58,19 @@ def solid(c):
 def frame_layers(sch, f, ch, active):
     """(images, sizes, positions), top layer first: the caption, then the rings innermost first."""
     c0, c1 = ("ActiveTitle", "GradientActiveTitle") if active else ("InactiveTitle", "GradientInactiveTitle")
-    # the gradient from the frame's inner edge to the button slots, solid end colour under them
+    # the gradient from past the icon's square (start colour under it, whether or not the caption
+    # extension draws an icon there) to the button slots, solid end colour under them
     # (classic.caption_span). GradientFill floors each pixel from its left edge (classic.gradient);
     # cairo samples a continuous ramp at pixel centres and rounds, so the ramp is moved half a
     # pixel right and half a level down: that makes 63-96% of pixels exact (24-82% with only the
     # colours moved, 2-34% unmoved), every one within a level
     slots = classic.CAPTION_BUTTONS * sch.need_metrics("the caption").caption_width
     half = lambda c: "rgb(%s)" % ", ".join(f"{v - 0.5:g}" for v in sch.color(c))  # noqa: E731
-    imgs = [solid(sch.hex(c1)), f"linear-gradient(to right, {half(c0)} 0.5px, {half(c1)} calc(100% + 0.5px))"]
-    sizes = [f"{slots}px {ch}px", f"calc(100% - {2 * f + slots}px) {ch}px"]
-    pos = [f"calc(100% - {f}px) {f}px", f"{f}px {f}px"]
+    x0 = classic.caption_span(sch, f, 0)[0]
+    imgs = [solid(sch.hex(c1)), solid(sch.hex(c0)),
+            f"linear-gradient(to right, {half(c0)} 0.5px, {half(c1)} calc(100% + 0.5px))"]
+    sizes = [f"{slots}px {ch}px", f"{x0 - f}px {ch}px", f"calc(100% - {f + x0 + slots}px) {ch}px"]
+    pos = [f"calc(100% - {f}px) {f}px", f"{f}px {f}px", f"{x0}px {f}px"]
     # no frame (maximized): only the caption's ButtonFace line below it
     rings = classic.RAISED + [classic.ring("ActiveBorder" if active else "InactiveBorder")] * (f - 3) \
         + [classic.ring("ButtonFace")] if f else [classic.ring("ButtonFace")]
