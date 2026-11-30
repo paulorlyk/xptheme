@@ -43,7 +43,9 @@ EOF
 spice menu@cinnamon.org 0 menu-custom=true 'menu-icon="cinnamon-symbolic"' menu-icon-size=$MENU_ICON 'menu-label=""' 'system-position="search"'
 spice panel-launchers@cinnamon.org 5 'launcherList=["firefox-esr.desktop", "nemo.desktop"]'   # Quick Launch
 spice window-list@cinnamon.org 1   # its default button width, 150 + the 10px padding: XP's 160
-[ -S /run/dbus/system_bus_socket ] || { sudo mkdir -p /run/dbus; sudo dbus-daemon --system --fork; }
+# a system bus (a dead one leaves its socket and pid file behind: ask it, and restart it if it doesn't answer)
+dbus-send --system --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.GetId >/dev/null 2>&1 \
+  || { sudo mkdir -p /run/dbus; sudo rm -f /run/dbus/pid /run/dbus/system_bus_socket; sudo dbus-daemon --system --fork; }
 
 DISP=:94
 Xvfb $DISP -screen 0 $((1024 * SCALE))x$((768 * SCALE))x24 +extension GLX >/dev/null 2>&1 &
@@ -52,7 +54,7 @@ trap 'kill $XVFB 2>/dev/null; rm -rf "$HOMEDIR"' EXIT
 for _ in $(seq 100); do xdpyinfo -display $DISP >/dev/null 2>&1 && break; sleep 0.05; done
 export DISPLAY=$DISP HOME=$HOMEDIR XDG_CONFIG_HOME=$HOMEDIR/.config XDG_DATA_HOME=$HOMEDIR/.local/share \
        XDG_CACHE_HOME=$HOMEDIR/.cache LIBGL_ALWAYS_SOFTWARE=1 XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=X-Cinnamon \
-       GTK_THEME=$NAME NAME STATE OUT
+       GTK_THEME=$NAME NAME STATE OUT CINNAMON_2D=1   # software rendering by choice: Cinnamon 6.8 warns about drivers otherwise (6.6 ignores it)
 export SHARED=$(dirname "$(realpath "$0")")
 
 # The session: no fixed sleeps; each step waits until Cinnamon (asked through org.Cinnamon.Eval)

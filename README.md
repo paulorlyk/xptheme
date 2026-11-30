@@ -39,9 +39,19 @@ cp -r dist/XP-Luna-for-Mint ~/.local/share/themes/    # or xp-luna-for-mint/buil
 Choose it in *System Settings → Themes*, under both *Applications* (apps and window borders) and *Desktop* (the panel and popups).
 
 For the closest match to XP:
-- **Button layout:** `gsettings set org.cinnamon.desktop.wm.preferences button-layout ':minimize,maximize,close'`
+- **Button layout:** `gsettings set org.cinnamon.desktop.wm.preferences button-layout ':minimize,maximize,close'` (with the [caption extension](#caption-icon-and-title), `'menu:minimize,maximize,close'`).
 - **Scroll bars:** *Themes → Settings → Use overlay scroll bars* off.
 - **Title font:** `gsettings set org.cinnamon.desktop.wm.preferences titlebar-font 'Trebuchet MS Bold 10'` (Microsoft's core fonts: `ttf-mscorefonts-installer`).
+
+### Caption icon and title
+
+Cinnamon's window manager (Muffin) draws no icon in a title bar and always centres the title; XP puts the window's icon at the left with the title beside it. An optional Cinnamon extension, *Classic Caption*, draws them that way. It takes the colours and font from the window theme and works with any theme; with XP-Luna and XP-Classic the icon and title are at XP's exact places:
+
+```sh
+cp -r classic-caption/classic-caption@paulorlyk ~/.local/share/cinnamon/extensions/
+```
+
+Tested with Cinnamon 6.6 and 6.8, on X11 and in the Wayland session. On Wayland it changes only X11 apps (through Xwayland), whose title bars Cinnamon draws; native Wayland apps draw their own title bars and keep them. Enable it in *System Settings → Extensions*. With the XP themes, set the button layout to `'menu:minimize,maximize,close'`: Muffin's window-menu button then lies, invisible, under the icon, so clicking the icon opens the window menu, as on XP (other themes draw that button, and the icon follows it). Dialogs get no icon, as on XP. Disabling the extension brings back Muffin's centred title.
 
 ### The taskbar
 

@@ -14,6 +14,8 @@ Both themes:
 - Desktop: no pressed state for Quick Launch (Cinnamon never sets `:active` on a launcher).
 - Desktop: a notification's close button is half transparent until hovered (Cinnamon's JS sets its opacity; XP's is always solid).
 - Desktop: the start menu keeps Cinnamon's layout: one header across the whole menu, and the user's name can't sit beside the picture.
+- The window icon and the left-aligned title need the optional caption extension (Muffin draws no icon and centres the title).
+- The caption extension copies XP's looks, not its behaviour: the icon opens the window menu only with the `menu:…` button layout (Muffin's invisible menu button under it), double-clicking it doesn't close the window, and a right-to-left window's caption isn't mirrored (XP puts the icon at the right).
 - Desktop: Alt-Tab is Cinnamon's layout (XP shows one title, in a sunken box under the icons); the slider's thumb is a circle (Cinnamon draws it).
 
 Luna:
@@ -25,7 +27,7 @@ Luna:
 - Desktop: the end-session dialog isn't in luna.msstyles (it is msgina's): it is rebuilt from luna.msstyles' nearest colours, and its pressed tiles are an approximation.
 
 Classic:
-- No caption icon; the gradient is 63–96% exact, the rest 1 level off.
+- The caption gradient is 63–96% exact, the rest 1 level off, and starts at the frame even under the caption extension's icon (XP's starts past the icon).
 - Links use Hilight unless the scheme has `HotTrackingColor`.
 - Spin buttons taller than 23px keep their halves at the ends.
 - A thick border with a short caption puts the buttons 1px high (the build warns).

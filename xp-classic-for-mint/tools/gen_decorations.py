@@ -42,6 +42,11 @@ W = "window.ssd"
 DECO = f"{W} decoration"
 BAR = f"{DECO} headerbar.titlebar.default-decoration"
 BTN = f"{BAR} button.titlebutton"
+# the caption extension's icon and title (measured on a real XP's Calculator, Paint and Device
+# Manager): the icon ICON_X px into the caption, the text TITLE_GAP after it (the gap before the
+# buttons is the same, not measured: no XP shot has a title that long)
+ICON_X = 2
+TITLE_GAP = 2
 TITLE_MARGIN = 64           # off the title's height at top and bottom (label.title below)
 BOX_MIN = 16   # Muffin's smallest button box
 
@@ -151,6 +156,14 @@ def css(sch, assets, borders=True):
                         border_style="solid", border_color="transparent", border_width="0 3px",
                         min_height="0", padding=f"{L['tt']}px 0 {L['tb']}px 0",
                         background_color="transparent", background_image="none"))
+        # the Classic Caption extension's icon (classic-caption/), Muffin's 16px mini icon:
+        # ICON_X into the caption and centred in it (measured on a real XP's Calculator, Paint and
+        # Device Manager), placed from the bar's content box (3px of side border in) and from
+        # centred on Muffin's button box (its top f + 2 - oy, box_h tall). Muffin has no such node;
+        # only the extension reads it.
+        icon_y = (L["ch"] - 16) // 2
+        out.append(rule(f"{bar} image.titlebar-icon", min_width="16px", min_height="16px",   # declared: ours
+                        margin=f"{icon_y - (2 - L['oy']) - (L['box_h'] - 16) // 2}px 0 0 {ICON_X - 3}px"))
         btn = f"{bar} button.titlebutton"
         out.append(rule(", ".join(f"{btn}{s}" for s in ("", ":hover", ":active", ":backdrop", ":backdrop:hover")),
                         min_width=f"{L['box_w']}px", min_height=f"{L['box_h']}px", padding="0",
@@ -174,7 +187,11 @@ def css(sch, assets, borders=True):
     # keep any font out of the height; Muffin draws the title centred in the bar by its own height,
     # whatever its margins (theme.c: meta_frame_layout_get_borders, meta_frame_layout_draw_with_style)
     out.append(rule(f"{BAR} label.title",
-                    color=sch.hex("TitleText"), text_shadow="none", margin=f"-{TITLE_MARGIN}px 0", padding="0",
+                    # the side margins are the Classic Caption extension's (Muffin reads only the vertical
+                    # ones): TITLE_GAP after the icon, and before the minimize bitmap (Muffin's title
+                    # edge is 1px right of it: the box's -(slack + 3) margin, the bitmap slack in)
+                    color=sch.hex("TitleText"), text_shadow="none", padding="0",
+                    margin=f"-{TITLE_MARGIN}px {TITLE_GAP + 1}px -{TITLE_MARGIN}px {TITLE_GAP}px",
                     font_family=f'"{font.face}", sans-serif', font_weight=weight,
                     font_size=f"{abs(font.height)}px", font_style="italic" if font.italic else "normal"))
     out.append(rule(f"{BAR}:backdrop label.title, {BAR} label.title:backdrop", color=sch.hex("InactiveTitleText")))
