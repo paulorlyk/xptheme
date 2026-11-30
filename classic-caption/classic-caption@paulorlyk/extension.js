@@ -157,16 +157,20 @@ function buttonLayout() {
     return { left: parse(sides[0]), right: sides.length > 1 ? parse(sides[1]) : [] };
 }
 
-// meta_frame_layout_calc_geometry at scale 1: the icon's and title's room, in logical pixels
-// from the visible frame's top left.
-function geometry(win, s, titleScale, width, top, declared) {
+// meta_frame_layout_calc_geometry: the icon's and title's room, in logical pixels from the
+// visible frame's top left. Places are 1x's (the themes put their @2/@3 bitmaps where 1x puts
+// them), but which buttons fit is decided as Muffin decides it, in device pixels at the window
+// scale k, where the decoration's padding and border stay unscaled (shared/tools/muffin.py): at
+// 2x/3x the content is a few pixels wider than 1x's, and a window just wide enough for its
+// buttons keeps one that 1x would drop (the icon was drawn over it).
+function geometry(win, s, titleScale, width, top, declared, k) {
     let fb = paddingBorder(s.frame, titleScale), tb = paddingBorder(s.bar, titleScale);
     let bb = paddingBorder(s.button, titleScale), bm = margin(s.button, titleScale);
     let st = s.button.get_state();
     let bw = Math.max(ICON, s.button.get_property('min-width', st)) + bb.l + bb.r;
     let bh = Math.max(ICON, s.button.get_property('min-height', st)) + bb.t + bb.b;
     let cb = { l: fb.l + tb.l, r: fb.r + tb.r, t: fb.t + tb.t, b: fb.b + tb.b };
-    let contentW = width - cb.l - cb.r, contentH = top - cb.t - cb.b;
+    let contentH = top - cb.t - cb.b;
 
     let allowed = { menu: true, minimize: win.can_minimize(), maximize: win.can_maximize(), close: win.can_close() };
     let lay = buttonLayout();
@@ -180,10 +184,11 @@ function geometry(win, s, titleScale, width, top, declared) {
         list.splice(i, 1);
         return true;
     };
+    let contentDev = width * k - (fb.l + tb.l * k) - (fb.r + tb.r * k);
     while (left.length || right.length) {
-        let used = side => side.length * (bm.l + bw + bm.r) + side.filter(b => b.spacer).length * bw * 0.75
-            + SPACING * Math.max(side.length - 1, 0);
-        if (used(left) + used(right) <= contentW)
+        let used = side => side.length * (bm.l + bw + bm.r) * k + side.filter(b => b.spacer).length * bw * k * 0.75
+            + SPACING * k * Math.max(side.length - 1, 0);
+        if (used(left) + used(right) <= contentDev)
             break;
         let spaced = left.concat(right).filter(b => b.spacer);
         if (spaced.length) {
@@ -311,7 +316,7 @@ class Caption {
         let width = Math.trunc(frame.width / stage), height = Math.trunc(top / stage);
         let st = s.icon.get_state();
         let declared = s.icon.get_property('min-width', st) >= ICON && s.icon.get_property('min-height', st) >= ICON;
-        let g = geometry(win, s, titleScale, width, height, declared);
+        let g = geometry(win, s, titleScale, width, height, declared, scale);
         // the theme's places, or ones from its caption (see the top)
         let im = declared ? margin(s.icon, 1) : { l: g.leftFree ? g.buttonMarginR : SPACING, t: 0, b: 0 };
         let tm = declared ? margin(s.title, 1) : { l: SPACING, r: SPACING };
@@ -339,7 +344,14 @@ class Caption {
                 this.fallbackScale = stage;
             }
             icon.set_position(Math.round(iconX * stage), Math.round(iconY * stage));
-            icon.show();
+            // a window narrower than icon and buttons (XP's minimum width never allows one): the
+            // icon is shown only whole, before the title's room ends (the gap before the
+            // right-hand buttons: Muffin's title edge, titleRight, can be inside a theme's button
+            // box); cut, it was a stray sliver beside the buttons
+            if (iconX + ICON <= this.state.textRight)
+                icon.show();
+            else
+                icon.hide();
         }
         this.area.queue_repaint();
     }
@@ -367,8 +379,16 @@ class Caption {
             let room = st.textRight - st.textX;
             if (room > 0) {
                 let w = Math.min(room, logical.width);
-                if (w < logical.width)
+                if (w < logical.width) {
                     layout.set_width(Pango.SCALE * w);
+                    // Pango keeps at least the ellipsis, however narrow the room: it ran into
+                    // the buttons, so a title that can't fit even that is left out
+                    let [, cut] = layout.get_pixel_extents();
+                    if (cut.width > room)
+                        room = 0;
+                }
+            }
+            if (room > 0) {
                 // device scale on the target as Muffin; centred on the icon's box (where it is or
                 // would be), as XP centres both in one caption rectangle. Muffin centres on the
                 // whole bar, which moves against the icon when a maximized window loses its top
