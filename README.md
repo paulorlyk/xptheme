@@ -100,6 +100,10 @@ They need (Debian/Mint): `xvfb imagemagick x11-utils xdotool wmctrl xsettingsd m
 
 How the themes differ from XP is in `DIFFERENCES.md`, what is still to do in `TODO.md`. `shared/` holds the code both themes use.
 
+## AI use
+
+This project was developed with an AI coding assistant: much of the code, tests and documentation were written by it, under the author's direction. The look is not AI-generated: every bitmap and colour is read from the Windows XP files you supply, and the tests compare the result pixel by pixel against XP's own parts.
+
 ## Legal
 
 **Not affiliated with Microsoft.** This is an independent project, not made, endorsed or supported by Microsoft. Microsoft, Windows and Windows XP are trademarks of Microsoft Corporation; "Luna" is Windows XP's name for its visual style. They are used only to describe what the theme imitates.

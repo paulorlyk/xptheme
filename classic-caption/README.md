@@ -66,6 +66,10 @@ SCALES=1 test/caption.sh ../xp-classic-for-mint/build/XP-Classic-for-Mint
 
 `test/wayland-shot.sh THEME-DIR OUT-DIR` shows it in a nested Wayland session.
 
+## AI use
+
+This extension was developed with an AI coding assistant: much of its code, tests and documentation were written by it, under the author's direction. Its places are checked against measurements of real Windows XP screenshots by the tests above.
+
 ## License
 
 MIT, see [`LICENSE`](../LICENSE). The extension contains no Microsoft artwork. It is not affiliated with Microsoft; Windows and Windows XP are trademarks of Microsoft Corporation, named only to describe the look.
