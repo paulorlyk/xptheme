@@ -279,10 +279,18 @@ class Caption {
         return own ? this.icon : this.fallback;
     }
 
-    resized() {
+    // what update() depends on: the frame's size, its place in the buffer, and the client's
+    // place in the frame. A theme change keeps the frame and moves the client (Muffin keeps the
+    // frame rect and gives the caption's difference to the client), and Muffin re-lays out the
+    // frames after gtk-theme-name has told us: keyed on the frame alone, the caption kept the
+    // old theme's places.
+    _key() {
         let f = this.win.get_frame_rect(), b = this.win.get_buffer_rect();
-        let key = `${f.width},${f.height},${f.x - b.x},${f.y - b.y}`;
-        if (key !== this.sizeKey)
+        let c = this.win.frame_rect_to_client_rect(f);
+        return `${f.width},${f.height},${f.x - b.x},${f.y - b.y},${c.x - f.x},${c.y - f.y},${c.width}`;
+    }
+    resized() {
+        if (this._key() !== this.sizeKey)
             this.update();
     }
     // one update per frame, however many of the signals above fire in it
@@ -297,7 +305,7 @@ class Caption {
     update() {
         let win = this.win;
         let frame = win.get_frame_rect(), buf = win.get_buffer_rect();
-        this.sizeKey = `${frame.width},${frame.height},${frame.x - buf.x},${frame.y - buf.y}`;
+        this.sizeKey = this._key();
         let client = win.frame_rect_to_client_rect(frame);
         let top = client.y - frame.y;
         let type = win.get_frame_type();

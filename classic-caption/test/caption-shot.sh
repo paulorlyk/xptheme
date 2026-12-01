@@ -9,16 +9,20 @@
 # Also written: windows.json, maximized.json, plain.json (each window's frame and client rects,
 # in screen pixels) and titles.json (each title's Pango extents in the extension's font, logical
 # pixels), for caption_compare.py.
-# usage: [SCALE=2] [LAYOUT=':minimize,maximize,close'] [EVAL='js'] caption-shot.sh THEME-DIR OUT-DIR
+# With FROM=THEME-DIR|NAME (another built theme, or a GTK theme's name) Cinnamon and the windows
+# start in that theme and are switched to THEME-DIR's, as Cinnamon's settings daemon switches it (XSETTINGS'
+# Net/ThemeName), before anything is shot: every shot is then of a session after a theme change.
+# usage: [SCALE=2] [LAYOUT=':minimize,maximize,close'] [FROM=THEME-DIR|NAME] [EVAL='js'] caption-shot.sh THEME-DIR OUT-DIR
 # Needs: cinnamon xvfb imagemagick xdotool x11-utils wmctrl dbus python3-gi gir1.2-gtk-3.0 (xsettingsd with SCALE)
 set -euo pipefail
 THEME_DIR=$(realpath "$1") OUT=$(realpath -m "$2"); NAME=$(basename "$THEME_DIR")
 HERE=$(dirname "$(realpath "$0")"); EXT=$(realpath "$HERE/../classic-caption@paulorlyk")
-export SCALE=${SCALE:-1} LAYOUT=${LAYOUT:-:minimize,maximize,close}
+export SCALE=${SCALE:-1} LAYOUT=${LAYOUT:-:minimize,maximize,close} FROM=${FROM:-} NAME
 mkdir -p "$OUT"
 HOMEDIR=$(mktemp -d)
 mkdir -p "$HOMEDIR/.local/share/themes" "$HOMEDIR/.local/share/cinnamon/extensions" "$HOMEDIR/.config/gtk-3.0"
 ln -s "$THEME_DIR" "$HOMEDIR/.local/share/themes/$NAME"
+if [ -d "${FROM:-}" ]; then ln -s "$(realpath "$FROM")" "$HOMEDIR/.local/share/themes/"; FROM=$(basename "$FROM"); fi
 ln -s "$EXT" "$HOMEDIR/.local/share/cinnamon/extensions/"
 printf '[Settings]\ngtk-theme-name=%s\n' "$NAME" > "$HOMEDIR/.config/gtk-3.0/settings.ini"
 # a system bus (a dead one leaves its socket and pid file behind: ask it, and restart it if it doesn't answer)
@@ -43,9 +47,14 @@ wait_js() {   # JS condition [what]: poll until true, up to 30s
 }
 until_ok() { local what=$1; shift; for _ in $(seq 400); do "$@" >/dev/null 2>&1 && return; sleep 0.05; done
   echo "caption-shot: timed out waiting for $what" >&2; exit 1; }
-if [ "$SCALE" != 1 ]; then   # Muffin's window scale comes from XSETTINGS (GDK_SCALE doesn't reach it)
-  printf "Gdk/WindowScalingFactor %s\nGdk/UnscaledDPI 98304\nXft/DPI %s\n" "$SCALE" $((98304 * SCALE)) > "$HOME/xsettingsd.conf"
+xsettings() {   # theme name: Muffin's window scale comes from XSETTINGS (GDK_SCALE doesn't reach it)
+  { printf "Gdk/WindowScalingFactor %s\nGdk/UnscaledDPI 98304\nXft/DPI %s\n" "$SCALE" $((98304 * SCALE))
+    [ -z "$1" ] || printf 'Net/ThemeName "%s"\n' "$1"; } > "$HOME/xsettingsd.conf"
+}
+if [ "$SCALE" != 1 ] || [ -n "$FROM" ]; then
+  xsettings "$FROM"
   xsettingsd -c "$HOME/xsettingsd.conf" 2>/dev/null &
+  XSD=$!
   until_ok xsettingsd xprop -root _XSETTINGS_SETTINGS
 fi
 gsettings set org.cinnamon.desktop.interface scaling-factor "$SCALE"
@@ -92,9 +101,16 @@ win "Narrow 80" 330 300 80 20
 win "Narrow 48" 430 300 48 20
 win "Untitled - Notepad, a title too long for its caption" 330 40 254 200
 FOCUS=$(xdotool search --name '^Untitled - Notepad' | head -1)
+EXTENTS=$(xprop -id "$FOCUS" _NET_FRAME_EXTENTS)
 until_ok "focus" bash -c "xdotool windowactivate $FOCUS; [ \"\$(xdotool getactivewindow)\" = $FOCUS ]"
 wait_js 'global.get_window_actors().filter(a => a.meta_window.get_title() && !a.meta_window.is_override_redirect()).length >= 3' "the window actors"
 xdotool mousemove $((630 * S)) $((300 * S))   # on bare desktop: no tooltip, no hover
+if [ -n "$FROM" ]; then
+  xsettings "$NAME"; kill -HUP $XSD
+  wait_js "imports.gi.Gtk.Settings.get_default().gtk_theme_name == '$NAME'" "the theme switch"
+  # Muffin re-lays out the frames after the switch: wait until the captions have the theme's height
+  until_ok "the frames rethemed" bash -c '[ "$(xprop -id '"$FOCUS"' _NET_FRAME_EXTENTS)" != "$0" ]' "$EXTENTS"
+fi
 # Cinnamon's start-up shroud gone (RUNNING) and the windows' map animations over
 wait_js 'let M = imports.ui.main; M.runState == M.RunState.RUNNING && [M.uiGroup, global.window_group, ...global.get_window_actors()].every(a => a.opacity == 255 && !a.get_transition("opacity"))' "the fades"
 # each window's frame and client rects (screen pixels), focus and frame type, by stable sequence
