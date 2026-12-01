@@ -225,7 +225,11 @@ function geometry(win, s, titleScale, width, top, declared, k) {
 }
 
 class Caption {
-    constructor(win, actor) {
+    // fresh: just mapped. Muffin draws its frame into the window's own picture, so the frame
+    // appears with the client's first frame; the overlay waits for it too (the actor's
+    // first-frame), or a slow window (Cinnamon Settings) showed its icon and title over whatever
+    // was behind it. Windows already shown when the extension starts aren't waiting.
+    constructor(win, actor, fresh) {
         this.win = win;
         this.actor = actor;
         this.box = new Clutter.Actor({ reactive: false });
@@ -247,6 +251,12 @@ class Caption {
         on(win, 'size-changed', () => this.resized());
         on(actor, 'notify::size', () => this.resized());
         this.destroyId = actor.connect('destroy', () => this.destroy(true));
+        this.waiting = fresh;
+        if (fresh)
+            on(actor, 'first-frame', () => {
+                this.waiting = false;
+                this.update();
+            });
         this.update();
     }
 
@@ -340,7 +350,10 @@ class Caption {
         this.box.set_position(frame.x - buf.x, frame.y - buf.y);
         this.box.set_size(frame.width, top);
         this.area.set_size(frame.width, top);
-        this.box.show();
+        if (this.waiting)
+            this.box.hide();
+        else
+            this.box.show();
         let icon = hasIcon ? this._ensureIcon(stage) : null;
         for (let a of [this.icon, this.fallback])
             if (a && a !== icon)
@@ -448,11 +461,11 @@ function restyleFrames() {
             w.emit('style-updated');
 }
 
-function track(actor) {
+function track(actor, fresh) {
     let win = actor.meta_window;
     if (!win || overlays.has(win) || win.is_override_redirect())
         return;
-    overlays.set(win, new Caption(win, actor));
+    overlays.set(win, new Caption(win, actor, fresh));
 }
 
 function refreshAll() {
@@ -482,13 +495,13 @@ function startGtk() {
     Gtk.StyleContext.add_provider_for_screen(screen, hideProvider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
     restyleFrames();
     let on = (obj, sig, fn) => gtkSignals.push([obj, obj.connect(sig, fn)]);
-    on(global.window_manager, 'map', (wm, actor) => track(actor));
+    on(global.window_manager, 'map', (wm, actor) => track(actor, true));
     on(wmPrefs, 'changed', () => refreshAll());
     on(gtkSettings, 'notify::gtk-theme-name', () => refreshAll());
     on(gtkSettings, 'notify::gtk-xft-dpi', () => refreshAll());
     on(imports.ui.main.layoutManager, 'monitors-changed', () => refreshAll());
     for (let actor of global.get_window_actors())
-        track(actor);
+        track(actor, false);
 }
 
 function stopGtk() {

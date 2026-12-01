@@ -177,6 +177,20 @@ def load(n):
 
 titles = json.loads((SHOTS / "titles.json").read_text())
 first = load("windows.png")
+# a window that hasn't drawn its first frame shows nothing, caption included (Muffin's frame
+# comes with that frame); once it has, its caption is there
+if (SHOTS / "slow-early.png").exists():
+    before, early, late = load("slow-before.png"), load("slow-early.png"), load("slow-late.png")
+    k0 = before.width // 640
+    # only where the slow window goes, left of the focused window it covers (the panel gains a
+    # button, and that window's frame changes as focus moves; Luna's border colour with it), where
+    # its icon and title would be
+    area = tuple(v * k0 for v in (150, 150, 320, 300))
+    n = sum(a != b for a, b in zip(before.crop(area).tobytes(), early.crop(area).tobytes()))
+    report(n == 0, "slow window: nothing before its first frame", f"{n} bytes changed")
+    box = tuple(v * k0 for v in (150, 150, 450, 175))     # the slow window's caption row
+    n = sum(a != b for a, b in zip(before.crop(box).tobytes(), late.crop(box).tobytes()))
+    report(n > 0, "slow window: its frame and caption after it", f"{n} bytes changed")
 k = first.width // 640                           # caption-shot.sh's screen is 640 x 400 logical
 print(f"{THEME.name}, {k}x")
 for shot_name, plain_name, json_name, plain_json in (("windows.png", "plain.png", "windows.json", "plain.json"),

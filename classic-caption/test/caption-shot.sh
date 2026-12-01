@@ -4,7 +4,10 @@
 # windows too narrow for icon and title (windows.png), then the focused one maximized
 # (maximized.png), then the extension switched off (disabled.png: Muffin's own title), then the
 # titles emptied (plain-max.png, and unmaximized, plain.png: the theme's frames with nothing on
-# the caption, what caption_compare.py diffs against). Each window but the dialog has an icon;
+# the caption, what caption_compare.py diffs against). Last, with the extension back on, a window
+# that draws its first frame 3s late (as Cinnamon Settings is slow to): slow-before.png, then
+# slow-early.png during its stall (nothing of it may show yet: its frame is drawn with it) and
+# slow-late.png once it has drawn. Each window but the dialog has an icon;
 # the dialog has none (as XP's). The windows are GTK windows on a ButtonFace-free client colour.
 # Also written: windows.json, maximized.json, plain.json (each window's frame and client rects,
 # in screen pixels) and titles.json (each title's Pango extents in the extension's font, logical
@@ -163,6 +166,24 @@ until_ok "unmaximize" bash -c "! xprop -id $FOCUS _NET_WM_STATE | grep -q MAXIMI
 sleep 0.5
 dump plain.json
 import -window root "$OUT/plain.png"
+gsettings set org.cinnamon enabled-extensions "['classic-caption@paulorlyk']"
+wait_js 'imports.ui.extensionSystem.runningExtensions.includes("classic-caption@paulorlyk")' "the extension again"
+sleep 0.5
+import -window root "$OUT/slow-before.png"
+python3 - <<'PY' &
+import gi, time; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk
+win = Gtk.Window(title="Slow window"); win.set_default_size(300, 150); win.move(150, 150)
+stalled = []
+def draw(w, cr):
+    if not stalled:
+        stalled.append(1); time.sleep(3)
+win.connect("draw", draw); win.connect("destroy", Gtk.main_quit); win.show_all(); Gtk.main()
+PY
+until_ok "the slow window" bash -c "wmctrl -l | grep -qF ' Slow window'"
+sleep 1
+import -window root "$OUT/slow-early.png"
+sleep 3
+import -window root "$OUT/slow-late.png"
 SESSION
 dbus-run-session -- bash "$HOMEDIR/session.sh" 2>&1 >/dev/null | grep -v -iE 'dbus-daemon|portal|xapp|gvfs|fuse|pw.conf|spi|realtime|^\s*$|glycin' >&2 || true
 grep -iE "classic-caption|extension|JS ERROR|Gjs-|Cjs-|error" "$HOMEDIR/cinnamon.log" | grep -v dbus-daemon | head -20 >&2 || true
