@@ -29,6 +29,42 @@ def edge_case(env, out, name, widget, rings, face, size=None, flags=None, height
     return path, w, h
 
 
+def chromium_bg(nodes, size=24):
+    """The colour Chromium's GTK UI reads for a widget: a style context for `nodes` ("name.class"
+    each, under the screen's providers), with its override (no border radius, border or box
+    shadow), the background rendered into a size×size image and averaged (ui/gtk's
+    GetBgColorFromStyleContext)."""
+    override = Gtk.CssProvider()
+    override.load_from_data(b"* {border-radius: 0px; border-style: none; box-shadow: none;}")
+    ctx = None
+    for node in nodes:
+        name, *classes = node.split(".")
+        path = ctx.get_path().copy() if ctx else Gtk.WidgetPath()
+        path.append_type({"window": Gtk.Window, "menu": Gtk.Menu}.get(name, Gtk.Widget))
+        path.iter_set_object_name(-1, name)
+        for c in classes:
+            path.iter_add_class(-1, c)
+        child = Gtk.StyleContext()
+        child.set_path(path)
+        if ctx:
+            child.set_parent(ctx)
+        child.add_provider(override, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        ctx = child
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
+    cr = cairo.Context(surface)
+    Gtk.render_background(ctx, cr, 0, 0, size, size)
+    surface.flush()
+    data, stride = surface.get_data(), surface.get_stride()
+    total = [0, 0, 0]
+    for y in range(size):
+        for x in range(size):
+            b, g, r = data[y * stride + 4 * x:y * stride + 4 * x + 3]
+            total[0] += r
+            total[1] += g
+            total[2] += b
+    return tuple(round(t / size / size) for t in total)
+
+
 def popup_menu(env, sch, mh):
     from gi.repository import Gdk
     out = []
@@ -279,6 +315,14 @@ def run(env):
     first = m.group(1) if m else None
     out.append(report(first == sch.hex("Menu"), f"{'popup menu (Firefox)':22s} first background layer {first} "
                                                 f"(Menu {sch.hex('Menu')})"))
+
+    # Chromium (Electron apps' native menus: Slack's text field) takes a menu's colour from a style
+    # context it builds itself, window.background > menu (no .popup: real menus' windows have it),
+    # borders and shadows turned off, and averages a 24x24 render of its background
+    # (GetBgColorFromStyleContext in ui/gtk): the raised edge's layers made it a darker grey
+    out.append(report(chromium_bg(["window.background", "menu"]) == sch.color("Menu"),
+                      f"{'popup menu (Chromium)':22s} averaged background {chromium_bg(['window.background', 'menu'])} "
+                      f"(Menu {sch.color('Menu')})"))
 
     # a field's progress: a 2px Hilight strip just inside the bottom edge, the text area left Window
     # (a progress node filled to its full height hid the text)

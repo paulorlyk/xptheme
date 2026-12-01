@@ -147,6 +147,12 @@ def menu_rules(sch, assets):
                     padding=f"{EDGE + 1}px", margin="0", box_shadow="none", color=text,
                     **classic.solid_first(sch, classic.edge_css(sch, classic.sided(classic.RAISED), face="Menu"),
                                           "Menu")))
+    # Chromium (Electron apps' native menus: Slack's text field) takes the menu colour from a style
+    # context it builds itself, window.background > menu, and averages a 24x24 render of its
+    # background: the edge's layers made it a darker grey. A real GtkMenu's window is always
+    # .popup, so this reaches only such probes: plain Menu (an image() first, as Firefox reads)
+    out.append(rule(sels([f"window:not(.popup) > menu{BOOST}"], ("", ":backdrop")),
+                    background_color=menu, background_image=f"image({menu})"))
     out.append(rule(sels(items, ("", ":backdrop")),
                     min_height=f"{m.menu_height - 1}px", padding="0 17px", margin="0", border="none",
                     border_radius="0", box_shadow="none", background_color="transparent", background_image="none",
