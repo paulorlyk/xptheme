@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
-# Builds XP-Luna-for-Mint and XP-Classic-for-Mint in a clean Debian. Used by docker-build.sh;
+# Builds XP-Luna-for-Mint, XP-Classic-for-Mint and the XP-Pointers themes in a clean Debian. Used by docker-build.sh;
 # see there. The build context is the repository root (.dockerignore lets only the themes'
 # sources through).
 #
-# Run with `docker build --target export-luna|export-classic --output type=local,dest=DIR`:
+# Run with `docker build --target export-luna|export-classic|export-pointers --output type=local,dest=DIR`:
 # those stages are FROM scratch and hold only the built theme, which BuildKit writes to DIR.
 # No image or container is made. Each theme's Microsoft input comes from a named build context
-# ("msstyles": luna.msstyles, "scheme": Windows Classic.theme) and is only bind-mounted while
+# ("msstyles": luna.msstyles, "scheme": Windows Classic.theme, "user32": user32.dll) and is only bind-mounted while
 # that theme builds, so it is never in a layer. BuildKit builds only the stages the target
 # needs, so each target needs only its own context.
 FROM debian:trixie-slim AS base
@@ -50,8 +50,20 @@ ARG XP_NO_BORDERS=
 RUN --mount=type=bind,from=scheme,target=/scheme \
     XP_SCHEME=/scheme/scheme.theme XP_BASE="$XP_BASE" XP_NO_BORDERS="$XP_NO_BORDERS" ./build.sh
 
+FROM base AS pointers
+WORKDIR /src/xp-pointers-for-mint
+RUN python3 -m venv build/venv && build/venv/bin/pip install -q --no-cache-dir pillow
+COPY xp-pointers-for-mint/build.sh ./
+COPY xp-pointers-for-mint/tools/ tools/
+RUN --mount=type=bind,from=user32,target=/user32 \
+    XP_USER32=/user32/user32.dll ./build.sh
+
 FROM scratch AS export-luna
 COPY --from=luna /src/xp-luna-for-mint/build/XP-Luna-for-Mint /XP-Luna-for-Mint
 
 FROM scratch AS export-classic
 COPY --from=classic /src/xp-classic-for-mint/build/XP-Classic-for-Mint /XP-Classic-for-Mint
+
+FROM scratch AS export-pointers
+COPY --from=pointers /src/xp-pointers-for-mint/build/XP-Pointers-for-Mint /XP-Pointers-for-Mint
+COPY --from=pointers /src/xp-pointers-for-mint/build/XP-Pointers-No-Shadow-for-Mint /XP-Pointers-No-Shadow-for-Mint

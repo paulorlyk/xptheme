@@ -8,3 +8,6 @@ dist/
 # XP's colour scheme for xp-classic-for-mint: Microsoft's file, never commit it
 # (xp-classic-for-mint/test/synthetic.theme is ours)
 Windows Classic.theme
+
+# Windows XP's user32.dll for xp-pointers-for-mint: Microsoft's file, never commit it
+user32.dll

@@ -6,13 +6,14 @@ Everything is drawn from Windows XP's own theme file, `luna.msstyles`, which you
 
 ## Build
 
-Two themes, built separately: **XP-Luna-for-Mint** (XP's Luna Blue) from Windows XP's `luna.msstyles`, and **XP-Classic-for-Mint** (XP's *Windows Classic style*, see [XP-Classic](#xp-classic)) from XP's `Windows Classic.theme` (`C:\WINDOWS\Resources\Themes`). Build either or both.
+Two themes, built separately: **XP-Luna-for-Mint** (XP's Luna Blue) from Windows XP's `luna.msstyles`, and **XP-Classic-for-Mint** (XP's *Windows Classic style*, see [XP-Classic](#xp-classic)) from XP's `Windows Classic.theme` (`C:\WINDOWS\Resources\Themes`). Build either or both. A third build, **XP-Pointers-for-Mint** and **XP-Pointers-No-Shadow-for-Mint**, is XP's mouse pointers for either theme, with and without XP's pointer shadow, from Windows XP's `user32.dll` (`C:\WINDOWS\system32\user32.dll`): see [Mouse pointers](#mouse-pointers).
 
 With Python 3 (each build makes its own venv with Pillow):
 
 ```sh
 xp-luna-for-mint/build.sh --msstyles /path/to/luna.msstyles                  # → xp-luna-for-mint/build/XP-Luna-for-Mint
 xp-classic-for-mint/build.sh --scheme "/path/to/Windows Classic.theme"       # → xp-classic-for-mint/build/XP-Classic-for-Mint
+xp-pointers-for-mint/build.sh --user32 /path/to/user32.dll                  # → xp-pointers-for-mint/build/XP-Pointers{,-No-Shadow}-for-Mint
 ```
 
 Or with Docker (BuildKit), one or both in one run:
@@ -20,13 +21,14 @@ Or with Docker (BuildKit), one or both in one run:
 ```sh
 ./docker-build.sh --msstyles /path/to/luna.msstyles                          # → dist/XP-Luna-for-Mint
 ./docker-build.sh --scheme "/path/to/Windows Classic.theme"                  # → dist/XP-Classic-for-Mint
+./docker-build.sh --user32 /path/to/user32.dll                               # → dist/XP-Pointers{,-No-Shadow}-for-Mint
 ./docker-build.sh --msstyles /path/to/luna.msstyles --scheme "/path/to/Windows Classic.theme"
 ```
 
 Docker leaves no image or container, and your XP files are only bind-mounted, so no layer stores them. Its build cache keeps the built themes; `docker builder prune` clears it.
 
 Options (both themes):
-- `XP_MSSTYLES=PATH` instead of `--msstyles`, `XP_SCHEME=PATH` instead of `--scheme`.
+- `XP_MSSTYLES=PATH` instead of `--msstyles`, `XP_SCHEME=PATH` instead of `--scheme`, `XP_USER32=PATH` instead of `--user32`.
 - `--base NAME` (or `$XP_BASE`): the theme for everything the XP themes don't style. Default Adwaita, built into GTK. `build.sh` also takes a theme folder; Docker only GTK's built-in themes.
 
 ## Install
@@ -52,6 +54,17 @@ cp -r classic-caption/classic-caption@paulorlyk ~/.local/share/cinnamon/extensio
 ```
 
 Tested with Cinnamon 6.6 and 6.8, on X11 and in the Wayland session. On Wayland it changes only X11 apps (through Xwayland), whose title bars Cinnamon draws; native Wayland apps draw their own title bars and keep them. Enable it in *System Settings → Extensions*. With the XP themes, set the button layout to `'menu:minimize,maximize,close'`: Muffin's window-menu button then lies, invisible, under the icon, so clicking the icon opens the window menu, as on XP (other themes draw that button, and the icon follows it). Dialogs get no icon, as on XP. Disabling the extension brings back Muffin's centred title.
+
+### Mouse pointers
+
+XP-Pointers-for-Mint is XP's default pointer scheme (the one Luna and Windows Classic both use) with XP's pointer shadow; XP-Pointers-No-Shadow-for-Mint is the same without it (XP's *Enable pointer shadow* off). Both have every pointer at 1×, 2× and 3×, so pointers stay sharp on HiDPI screens. It works with any theme:
+
+```sh
+rm -rf ~/.icons/XP-Pointers-for-Mint ~/.icons/XP-Pointers-No-Shadow-for-Mint
+cp -r dist/XP-Pointers-*for-Mint ~/.icons/            # or xp-pointers-for-mint/build/XP-Pointers-*for-Mint
+```
+
+Choose one in *System Settings → Themes → Mouse Pointer* (the preview is XP's arrow, with or without its shadow), and keep the pointer size at 24 (the default; Cinnamon doubles it on a 2× screen). Pointers XP doesn't have (grab, copy, zoom) come from Adwaita's. X can't invert the screen as XP's text and crosshair pointers do, so those are black with a white outline.
 
 ### The taskbar
 
@@ -96,6 +109,13 @@ test/hidpi.sh              # window borders at 1×, 2× and 3×
 test/cinnamon.sh           # the panel and its popups in real Cinnamon, at 1× and 2×; STATES="..." for some
 ```
 
+The pointers (needs `xvfb xsettingsd python3-gi gir1.2-gtk-3.0`):
+
+```sh
+xp-pointers-for-mint/test/pointers.sh                          # every pointer of both themes, as X shows it, at 1×, 2× and 3×
+xp-pointers-for-mint/build/venv/bin/python -I xp-pointers-for-mint/test/shots.py SCREENSHOT...   # the shadow against your own unscaled real-XP screenshots
+```
+
 They need (Debian/Mint): `xvfb imagemagick x11-utils xdotool wmctrl xsettingsd muffin cinnamon cinnamon-settings-daemon libglib2.0-bin python3-gi python3-gi-cairo gir1.2-gtk-3.0`. The sound and calendar states of `test/cinnamon.sh` also need `pulseaudio pulseaudio-utils evolution-data-server gir1.2-ecal-2.0 gir1.2-edataserver-1.2 gir1.2-ical-3.0`: they run a fake sound server, a fake media player and a local calendar, nothing of yours. Classic's tests also run with `test/synthetic.theme`, its fake scheme, so they work without XP's file.
 
 How the themes differ from XP is in `DIFFERENCES.md`, what is still to do in `TODO.md`. `shared/` holds the code both themes use.
@@ -108,14 +128,14 @@ This project was developed with an AI coding assistant: much of the code, tests 
 
 **Not affiliated with Microsoft.** This is an independent project, not made, endorsed or supported by Microsoft. Microsoft, Windows and Windows XP are trademarks of Microsoft Corporation; "Luna" is Windows XP's name for its visual style. They are used only to describe what the theme imitates.
 
-**This repository** contains only original code and documentation, under the MIT license (`LICENSE`): no Microsoft files, bitmaps or extracted artwork, and it downloads none. All artwork and colours come from your `luna.msstyles`. The exceptions written into the code are Windows XP's default tooltip colours, a few tiny hand-drawn glyphs (a 7×7 check mark and small bullets), and the balloon tips' corner and tail shapes, measured from screenshots. The tests also use a few XP colour values.
+**This repository** contains only original code and documentation, under the MIT license (`LICENSE`): no Microsoft files, bitmaps or extracted artwork, and it downloads none. All artwork and colours come from your `luna.msstyles`. XP-Pointers' artwork comes from your `user32.dll`. The exceptions written into the code are Windows XP's default tooltip colours, the pointer shadow's offset and blur (measured from screenshots), a few tiny hand-drawn glyphs (a 7×7 check mark and small bullets), and the balloon tips' corner and tail shapes, measured from screenshots. The tests also use a few XP colour values.
 
-**The built theme** contains Microsoft's copyrighted artwork, read from the `luna.msstyles` you supply. Use only one from a copy of Windows XP you are licensed to use. The MIT license covers the build tool, not the built theme, and every built theme carries a `NOTICE` saying so.
+**The built theme** contains Microsoft's copyrighted artwork, read from the `luna.msstyles` you supply. So does the built pointer theme, read from your `user32.dll`; everything below applies to it too. Use only one from a copy of Windows XP you are licensed to use. The MIT license covers the build tool, not the built theme, and every built theme carries a `NOTICE` saying so.
 
 The built theme (`xp-luna-for-mint/build/XP-Luna-for-Mint`, `dist/XP-Luna-for-Mint`, or any copy) is for your own personal use only. Nothing in this project gives you the right to redistribute Microsoft's artwork. Do not:
 - upload it to theme sites (Cinnamon Spices, gnome-look/Pling), file hosts or chat;
 - include it in packages, repositories, distributions, or container or VM images;
-- commit it, or `luna.msstyles`, to any repository, public or private;
+- commit it, `luna.msstyles` or `user32.dll`, to any repository, public or private;
 - sell it or bundle it with anything.
 
 You may share the build tool under the MIT license, so others can build their own copy from their own `luna.msstyles`.

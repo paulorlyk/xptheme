@@ -37,6 +37,10 @@ Classic:
 - Desktop: the start menu has Cinnamon's symbolic icons (XP's are 16-colour tiles), and the user's name is centred over the sidebar (XP's is 10px from the left).
 - Desktop: the start menu's scroll thumb has a fractional length, so its bottom edge is blended.
 
+Pointers (XP-Pointers):
+- The text (I-beam) and crosshair pointers are black with a 1px white outline: X pointers can't invert the screen under them, as XP's do. As on XP, they have no shadow.
+- Pointers XP has none for (grab, grabbing, copy, alias, zoom, cell, …) are Adwaita's.
+
 ## Deliberate differences
 
 Choices, not limits: XP does these otherwise.
