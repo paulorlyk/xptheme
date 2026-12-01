@@ -87,7 +87,10 @@ def main(out, names):
     display = Gdk.Display.get_default()
     shots = {}
     for name in names:
-        cursor = Gdk.Cursor.new_from_name(display, name)
+        try:
+            cursor = Gdk.Cursor.new_from_name(display, name)
+        except TypeError:   # PyGObject raises when the constructor returns NULL
+            cursor = None
         if cursor is None:
             shots[name] = None
             continue

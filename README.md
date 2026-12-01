@@ -64,7 +64,7 @@ rm -rf ~/.icons/XP-Pointers-for-Mint ~/.icons/XP-Pointers-No-Shadow-for-Mint
 cp -r dist/XP-Pointers-*for-Mint ~/.icons/            # or xp-pointers-for-mint/build/XP-Pointers-*for-Mint
 ```
 
-Choose one in *System Settings → Themes → Mouse Pointer* (the preview is XP's arrow, with or without its shadow), and keep the pointer size at 24 (the default; Cinnamon doubles it on a 2× screen). Pointers XP doesn't have (grab, copy, zoom) come from Adwaita's. X can't invert the screen as XP's text and crosshair pointers do, so those are black with a white outline.
+Choose one in *System Settings → Themes → Mouse Pointer* (the preview is XP's arrow, with or without its shadow), and keep the pointer size at 24 (the default; Cinnamon doubles it on a 2× screen). Pointers XP doesn't have get XP's nearest: grab (draggable things) the hand, copy and zoom the arrow, and so on. X can't invert the screen as XP's text and crosshair pointers do, so those are black with a white outline.
 
 ### The taskbar
 

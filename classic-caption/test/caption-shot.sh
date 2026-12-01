@@ -58,7 +58,8 @@ if [ "$SCALE" != 1 ] || [ -n "$FROM" ]; then
   xsettings "$FROM"
   xsettingsd -c "$HOME/xsettingsd.conf" 2>/dev/null &
   XSD=$!
-  until_ok xsettingsd xprop -root _XSETTINGS_SETTINGS
+  # (on xsettingsd's own window: xprop exits 0 whether or not a property exists)
+  until_ok xsettingsd bash -c 'xprop -name xsettingsd _XSETTINGS_SETTINGS 2>/dev/null | grep -q ='
 fi
 gsettings set org.cinnamon.desktop.interface scaling-factor "$SCALE"
 gsettings set org.cinnamon.desktop.wm.preferences button-layout "$LAYOUT"

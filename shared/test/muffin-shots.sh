@@ -47,7 +47,8 @@ xsetroot -solid '#004e98'
 if [ "$S" != 1 ]; then
   printf 'Gdk/WindowScalingFactor %s\nGdk/UnscaledDPI 98304\n' "$S" > "$OUT/xsettingsd.conf"
   xsettingsd -c "$OUT/xsettingsd.conf" 2>/dev/null &
-  until_ok xsettingsd xprop -root _XSETTINGS_SETTINGS
+  # (on xsettingsd's own window: xprop exits 0 whether or not a property exists)
+  until_ok xsettingsd bash -c 'xprop -name xsettingsd _XSETTINGS_SETTINGS 2>/dev/null | grep -q ='
 fi
 muffin --replace --x11 > "$OUT/muffin.log" 2>&1 &
 until_ok muffin wmctrl -m

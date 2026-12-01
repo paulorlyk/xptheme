@@ -50,27 +50,33 @@ THUMBNAIL = 32
 
 # user32's cursor group IDs and the X names each serves: the first is the file, the rest
 # symlinks. CSS / freedesktop names, then the X core font names Muffin, GTK and older apps ask
-# for. Names XP has no pointer for (grab, copy, zoom-in, ...) come from Inherits.
+# for. Names XP has no pointer for get XP's nearest (the user's choice; Adwaita's otherwise
+# showed among XP's, as its open hand over Slack's draggable icons): grab and grabbing the hand,
+# drag-and-drop, copy, link, context-menu and zoom the arrow, cell the crosshair, vertical text
+# the I-beam, all-resize the move arrows. Inherits covers only names no list here knows.
 POINTERS = {
-    100: ("default", "left_ptr", "arrow", "top_left_arrow"),
-    101: ("text", "xterm", "ibeam"),
+    100: ("default", "left_ptr", "arrow", "top_left_arrow",
+          "context-menu", "copy", "alias", "dnd-ask", "dnd-move", "dnd-copy", "dnd-link", "dnd-none",
+          "zoom-in", "zoom-out", "X_cursor"),
+    101: ("text", "xterm", "ibeam", "vertical-text"),
     102: ("wait", "watch"),
-    103: ("crosshair", "cross", "tcross"),
+    103: ("crosshair", "cross", "tcross", "cross_reverse", "diamond_cross", "cell", "plus"),
     104: ("up-arrow", "sb_up_arrow", "center_ptr"),
     105: ("nwse-resize", "nw-resize", "se-resize", "size_fdiag",
-          "top_left_corner", "bottom_right_corner"),
+          "top_left_corner", "bottom_right_corner", "bd_double_arrow"),
     106: ("nesw-resize", "ne-resize", "sw-resize", "size_bdiag",
-          "top_right_corner", "bottom_left_corner"),
+          "top_right_corner", "bottom_left_corner", "fd_double_arrow"),
     107: ("ew-resize", "col-resize", "e-resize", "w-resize", "sb_h_double_arrow",
           "h_double_arrow", "size_hor", "left_side", "right_side", "split_h"),
     108: ("ns-resize", "row-resize", "n-resize", "s-resize", "sb_v_double_arrow",
           "v_double_arrow", "size_ver", "top_side", "bottom_side", "split_v"),
-    109: ("move", "fleur", "size_all"),
+    109: ("move", "fleur", "size_all", "all-resize"),
     110: ("not-allowed", "no-drop", "dnd-no-drop", "crossed_circle", "forbidden", "circle"),
     111: ("progress", "left_ptr_watch", "half-busy"),
     112: ("help", "question_arrow", "whats_this", "left_ptr_help"),
     113: ("pencil",),
-    114: ("pointer", "hand2", "hand1", "hand", "pointing_hand"),
+    114: ("pointer", "hand2", "hand1", "hand", "pointing_hand",
+          "grab", "grabbing", "openhand", "closedhand"),
     32654: ("all-scroll",),   # the middle-click autoscroll origin, four ways
 }
 INHERITS = "Adwaita"

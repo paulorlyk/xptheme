@@ -34,7 +34,7 @@ for THEME in "${THEMES[@]}"; do
       "$s" "$THEME" $((24 * s)) > "$C.conf"
     xvfb-run -a -s "-screen 0 1024x768x24" bash -c '
       xsettingsd -c "$1" 2>/dev/null &
-      for i in $(seq 100); do xprop -root _XSETTINGS_SETTINGS >/dev/null 2>&1 && break; sleep 0.05; done
+      for i in $(seq 100); do xprop -name xsettingsd _XSETTINGS_SETTINGS 2>/dev/null | grep -q = && break; sleep 0.05; done
       python3 test/capture.py "$2" ${@:3}
       kill %1' _ "$C.conf" "$C.json" $NAMES 2>"$C.log"
     DUMPS+=("$C.json")

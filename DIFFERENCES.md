@@ -39,7 +39,7 @@ Classic:
 
 Pointers (XP-Pointers):
 - The text (I-beam) and crosshair pointers are black with a 1px white outline: X pointers can't invert the screen under them, as XP's do. As on XP, they have no shadow.
-- Pointers XP has none for (grab, grabbing, copy, alias, zoom, cell, …) are Adwaita's.
+- Pointers XP has none for get XP's nearest: grab and grabbing the hand, copy, alias, drag-and-drop, context-menu and zoom the arrow, cell the crosshair, vertical text the I-beam.
 
 ## Deliberate differences
 

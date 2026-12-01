@@ -58,7 +58,7 @@ echo "Xwayland $XW, Wayland $WL, scale $(js_str 'global.ui_scale')" >&2
 if [ "$XSCALE" != 1 ]; then
   printf "Gdk/WindowScalingFactor %s\nGdk/UnscaledDPI 98304\nXft/DPI %s\n" "$XSCALE" $((98304 * XSCALE)) > "$HOME/xsettingsd.conf"
   DISPLAY=$XW xsettingsd -c "$HOME/xsettingsd.conf" 2>/dev/null &
-  for _ in $(seq 100); do DISPLAY=$XW xprop -root _XSETTINGS_SETTINGS >/dev/null 2>&1 && break; sleep 0.05; done
+  for _ in $(seq 100); do DISPLAY=$XW xprop -name xsettingsd _XSETTINGS_SETTINGS 2>/dev/null | grep -q = && break; sleep 0.05; done
   sleep 1   # Cinnamon's GDK picks the settings up from an event
 fi
 win() {   # backend title x y
