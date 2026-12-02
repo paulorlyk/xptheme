@@ -71,6 +71,7 @@ realpath "$MSSTYLES" > "$BUILD/msstyles.path"
 . ../shared/tools/base.sh
 resolve_base "$BASE" || true
 write_gtk_css "$OUT/gtk-3.0" "XP Luna" luna-decorations.css luna.css
+write_gtk_dark_css "$OUT/gtk-3.0" luna
 echo "$BASE_NAME" > "$BUILD/base.name"
 echo "$BASE_CSS" > "$BUILD/base.css"
 

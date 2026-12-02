@@ -64,6 +64,7 @@ realpath "$SCHEME" > "$BUILD/scheme.path"
 . ../shared/tools/base.sh
 resolve_base "$BASE" || true
 write_gtk_css "$OUT/gtk-3.0" "XP Classic" classic-decorations.css classic.css
+write_gtk_dark_css "$OUT/gtk-3.0" classic
 echo "$BASE_NAME" > "$BUILD/base.name"
 
 cat > "$OUT/index.theme" <<EOF

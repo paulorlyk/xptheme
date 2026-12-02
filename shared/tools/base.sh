@@ -54,3 +54,19 @@ write_gtk_css() {
     for f in "$@"; do echo "@import url(\"$f\");"; done
   } > "$dir/gtk.css"
 }
+
+# write_gtk_dark_css GTK3DIR PREFIX: gtk-dark.css, which GTK loads instead of gtk.css for an app
+# that sets gtk-application-prefer-dark-theme. Such apps (GIMP 3's Dark and Gray themes) bring
+# their own CSS at a priority above any theme's: it sets every node's text colour (light) and
+# the backgrounds of the widgets it styles, but not the status bar's, so ours left light text on
+# a light bar. Here the status bar paints nothing and the app's window colour shows through.
+# PREFIX is the theme's boost class prefix (gtkcss.boost), so the rule out-ranks the theme's.
+write_gtk_dark_css() {
+  local dir="$1" b="" i
+  for i in 0 1 2 3 4 5; do b="$b:not(.$2-$i)"; done
+  {
+    echo "/* gtk.css for apps that prefer a dark theme and style themselves. */"
+    echo "@import url(\"gtk.css\");"
+    echo "statusbar$b, statusbar$b:backdrop { background-color: transparent; background-image: none; }"
+  } > "$dir/gtk-dark.css"
+}
