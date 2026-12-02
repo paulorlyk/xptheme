@@ -33,6 +33,21 @@ def compare(shot, ref, x0, y0, skip, scale=1, device_x=False, device_y=False):
     return bad, worst, n
 
 
+def inside_edge(fields, edge):
+    """The Alt-Tab icon list's items (OUT.png.switcher's fields: the list, then its items, device
+    pixels) clear of its `edge` device pixels top and bottom. Cinnamon 6.6 can size the list for
+    smaller icons than its items hold (it picks the size before the list is styled), and centres
+    the taller items over it: the theme's padding must take the overflow. Items of the thumbnail
+    list below, or scrolled out of the list, are left out."""
+    lx, ly, lw, lh = geo(fields[0])
+    rows = [(y, y + h) for x, y, w, h in map(geo, fields[1:]) if lx <= x and x + w <= lx + lw and y <= ly + lh]
+    if not rows:   # no icon list (the 3D styles' title box)
+        return []
+    top, bottom = min(r[0] for r in rows), max(r[1] for r in rows)
+    ok = top >= ly + edge and bottom <= ly + lh - edge
+    return [report(ok, f"switcher items' rows {top}..{bottom} inside the list's edge ({ly + edge}..{ly + lh - edge})")]
+
+
 def report(ok, text):
     print(("ok   " if ok else "FAIL ") + text)
     return ok

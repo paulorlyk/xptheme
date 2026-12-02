@@ -362,14 +362,14 @@ def menu_highlight(th, px, g):
 def switcher(th, shot, shot_path):
     """The Alt-Tab switcher's icon list (its places from OUT.png.switcher, device pixels): the applet
     menus' raised edge exact, the body Btnface, the selected item outlined in MenuHilight and the
-    others not."""
+    others not; every item inside the edge (stcheck.inside_edge)."""
     fields = open(shot_path + ".switcher").read().split()
     geo = lambda g: tuple(int(v) for v in g.rstrip("*").replace("+", ",").replace("x", ",").split(","))  # noqa: E731
     lx, ly, lw, lh = geo(fields[0])
     s = SCALE
     out = popup_edge(th, lambda a, b: shot.getpixel((a, b))[:3], lx, ly, lw, lh, "switcher")
     blue = gc.run_colour(th)
-    got = shot.getpixel((lx + 4 * s, ly + lh // 2))[:3]
+    got = shot.getpixel((lx + 4 * s, ly + lh // 4))[:3]   # in the padding, above a scrolled list's arrow
     out.append(report(got == blue, f"switcher body {got} (want Btnface {blue})"))
     hil = th.color("sysmetrics", key="MenuHilight")
     for i, f in enumerate(fields[1:]):
@@ -380,6 +380,7 @@ def switcher(th, shot, shot_path):
         want = f.endswith("*")
         ok = all(e == hil for e in edge) if want else all(e == blue for e in edge)
         out.append(report(ok, f"switcher item {i + 1}{' (selected)' if want else ''}: top edge {edge[0]}, want {hil if want else blue}"))
+    out += stcheck.inside_edge(fields, 2 * s)
     return out
 
 
@@ -557,7 +558,7 @@ def main():
     if state == "menu-checks":
         results += menu_checks(th, shot, shot_path)
         sys.exit(0 if all(results) else 1)
-    if state == "alt-tab":   # the switcher covers the panel
+    if state in ("alt-tab", "crowded-alt-tab"):   # the switcher covers the panel
         results += switcher(th, shot, shot_path)
         sys.exit(0 if all(results) else 1)
     if state in ("dialog", "run-dialog", "end-session", "password-dialog", "restart-osd"):   # the dialog dims the panel

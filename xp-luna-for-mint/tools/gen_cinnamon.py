@@ -107,7 +107,8 @@ CHECK_SIZE = 13         # XP's check box and radio button
 MENU_ITEM_PAD = 6       # a popup menu item's sides; its separators are inset by it too (a separator is drawn
                         # inside an item like any other, which CSS can't tell from a disabled one)
 OSD_PAD = (12, 18)      # an OSD's contents inside its frame: top/bottom, sides
-SWITCHER_PAD = 9        # the Alt-Tab switcher's items inside its frame (the frame and 6px)
+SWITCHER_PAD = 19       # the Alt-Tab switcher's items inside its frame: the 3px frame and the 16px Cinnamon 6.6's
+                        # items can overflow by (a list sized for 64px icons holding 96px ones), as Ambiance-Luna's 20px
 PASSWORD_W = 260        # the password field's width (St's: inside its padding)
 DIALOG_BUTTON = (75, 23)   # XP's dialog push button
 DIALOG_BUTTON_WIDE = 100   # the password dialog's two buttons ("Authenticate")
@@ -738,8 +739,7 @@ def switcher_css(th):
     thumbnail list's one item is always selected, so a filled highlight would fill it)."""
     rgb = lambda c: "rgb(%d, %d, %d)" % tuple(c[:3])  # noqa: E731
     sm = lambda key: rgb(th.color("sysmetrics", key=key))  # noqa: E731
-    blue, text = run_colour(th), rgb(dialog_text(th))
-    clear = "rgba(%d, %d, %d, 0)" % blue
+    text = rgb(dialog_text(th))
     sl = ".switcher-list"
     return [
         "",
@@ -752,8 +752,9 @@ def switcher_css(th):
         # the titles bold in the dialogs' black text
         f"{sl} .item-box StLabel {{ color: {text}; font-weight: bold; }}",
         f".switcher-arrow {{ color: {text}; }}",
-        f".thumbnail-scroll-gradient-left {{ background-gradient-start: {rgb(blue)}; background-gradient-end: {clear}; border-radius: 0; }}",
-        f".thumbnail-scroll-gradient-right {{ background-gradient-start: {clear}; background-gradient-end: {rgb(blue)}; border-radius: 0; }}",
+        # no scroll fades (Cinnamon's 60px, when more windows than fit scroll the list): XP's lists don't
+        # fade, and they lay over the raised edge, which they are allocated across
+        ".thumbnail-scroll-gradient-left, .thumbnail-scroll-gradient-right { width: 0; background-gradient-direction: none; }",
     ]
 
 

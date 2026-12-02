@@ -7,14 +7,18 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 OUT=build/test-cinnamon; mkdir -p "$OUT"
 fail=0
-run() {   # scale state
-  echo "== $2 at ${1}x"
-  SCALE=$1 test/cinnamon-shot.sh "$OUT/$2@$1.png" "$2" >/dev/null 2>"$OUT/$2@$1.log" || { echo "FAIL shot (see $OUT/$2@$1.log)"; fail=1; return; }
-  build/venv/bin/python -I test/cinnamon_compare.py "$OUT/$2@$1.png" "$2" "$1" || fail=1
+run() {   # scale state [name: the shot's, for a state run again with other settings]
+  local f="$OUT/${3:-$2}@$1"
+  echo "== ${3:-$2} at ${1}x"
+  SCALE=$1 test/cinnamon-shot.sh "$f.png" "$2" >/dev/null 2>"$f.log" || { echo "FAIL shot (see $f.log)"; fail=1; return; }
+  build/venv/bin/python -I test/cinnamon_compare.py "$f.png" "$2" "$1" || fail=1
 }
 for scale in 1 2; do
-  for state in ${STATES:-normal hover-start hover-launcher crowded menu-open attention dialog run-dialog end-session password-dialog restart-osd alt-tab panel-menu tooltip notification volume-osd badge calendar menu-slider workspace-osd resize-popup menu-checks sound-devices sound-player audio-chooser calendar-events alt-tab-icons alt-tab-thumbnails alt-tab-icons-preview alt-tab-preview alt-tab-coverflow alt-tab-timeline}; do run $scale $state; done
+  for state in ${STATES:-normal hover-start hover-launcher crowded menu-open attention dialog run-dialog end-session password-dialog restart-osd alt-tab panel-menu tooltip notification volume-osd badge calendar menu-slider workspace-osd resize-popup menu-checks sound-devices sound-player audio-chooser calendar-events alt-tab-icons alt-tab-thumbnails alt-tab-icons-preview alt-tab-preview alt-tab-coverflow alt-tab-timeline crowded-alt-tab}; do run $scale $state; done
 done
 [ -n "${STATES:-}" ] || run 3 normal
+# Cinnamon 6.6 sizing the switcher's list for 64px icons while its items keep 96px ones (it picks
+# the icon size before the list is styled): 15 windows on a screen this wide, at 2x, hits that here
+case " ${STATES:-crowded-alt-tab} " in *" crowded-alt-tab "*) SCREEN=1960x1080 WINDOWS=15 run 2 crowded-alt-tab crowded-alt-tab-15 ;; esac
 [ $fail = 0 ] && echo "all ok" || echo "FAILED"
 exit $fail

@@ -106,7 +106,8 @@ BALLOON_PIC = 80        # the calendar's balloon picture's width and body height
 CALENDAR_DAY_RADIUS = 4
 MENU_ITEM_PAD = 6       # a popup menu item's sides; separators are inset by it too
 OSD_PAD = (12, 18)      # an OSD's contents inside its balloon: top/bottom, sides
-SWITCHER_PAD = 9        # the Alt-Tab switcher's items inside its edge
+SWITCHER_PAD = 19       # the Alt-Tab switcher's items inside its edge: the edge and the 16px Cinnamon 6.6's items
+                        # can overflow by (a list sized for 64px icons holding 96px ones)
 THUMB_W, THUMB_H = 250, 60   # the Themes chooser's picture (shown 125px wide)
 THUMB_TASK_W = 70
 
@@ -559,8 +560,6 @@ def switcher_css(sch):
     """The Alt-Tab switcher (its icon list, the thumbnail list, the 3D styles' title) as the applet
     menus: XP's raised edge round ButtonFace; the selected item outlined in Hilight; titles bold."""
     sy = sch.hex
-    face = sch.color("ButtonFace")
-    clear = "rgba(%d, %d, %d, 0)" % face
     sl = ".switcher-list"
     return [
         "",
@@ -572,8 +571,9 @@ def switcher_css(sch):
         f"{sl} .item-box:outlined, {sl} .item-box:selected {{ border-color: {sy('Hilight')}; background-color: transparent; }}",
         f"{sl} .item-box StLabel {{ color: {sy('ButtonText')}; font-weight: bold; }}",
         f".switcher-arrow {{ color: {sy('ButtonText')}; }}",
-        f".thumbnail-scroll-gradient-left {{ background-gradient-start: {sy('ButtonFace')}; background-gradient-end: {clear}; border-radius: 0; }}",
-        f".thumbnail-scroll-gradient-right {{ background-gradient-start: {clear}; background-gradient-end: {sy('ButtonFace')}; border-radius: 0; }}",
+        # no scroll fades (Cinnamon's 60px, when more windows than fit scroll the list): XP's lists don't
+        # fade, and they lay over the raised edge, which they are allocated across
+        ".thumbnail-scroll-gradient-left, .thumbnail-scroll-gradient-right { width: 0; background-gradient-direction: none; }",
     ]
 
 

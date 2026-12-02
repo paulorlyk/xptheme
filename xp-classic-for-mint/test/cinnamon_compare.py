@@ -335,17 +335,21 @@ def calendar(shot, shot_path):
 
 def switcher(shot, shot_path):
     """The Alt-Tab switcher (OUT.png.switcher: the list, its items, * selected): EDGE_RAISED round
-    ButtonFace; the selected item's 2px outline Hilight."""
+    ButtonFace; the selected item's 2px outline Hilight; every item inside the edge
+    (stcheck.inside_edge)."""
     f = open(shot_path + ".switcher").read().split()
     x, y, w, h = geo(f[0])
-    ref = device(classic.draw(SCH, (ceil(w), ceil(h)), classic.RAISED), w, h, gc.SWITCHER_PAD)
+    # the edge and the face that items overflowing by up to 16px (Cinnamon 6.6: stcheck.inside_edge)
+    # leave clear; Cinnamon's scroll arrows are further in
+    ref = device(classic.draw(SCH, (ceil(w), ceil(h)), classic.RAISED), w, h, gc.SWITCHER_PAD - 16)
     bad, worst, n = dev_compare(shot, ref, x, y)
-    out = [report(bad == 0, f"switcher ({w // SCALE}x{h // SCALE}): its raised edge and padding, {bad} of {n} px differ, max {worst}")]
+    out = [report(bad == 0, f"switcher ({w // SCALE}x{h // SCALE}): its raised edge and a ring of face, {bad} of {n} px differ, max {worst}")]
     for item in f[1:]:
         if item.endswith("*"):
             ix, iy, iw, ih = geo(item)
             got = shot.getpixel((ix + iw // 2, iy))[:3]
             out.append(report(got == c("Hilight"), f"selected item's outline {got} (want Hilight)"))
+    out += stcheck.inside_edge(f, 2 * SCALE)
     return out
 
 
@@ -416,7 +420,7 @@ def main():
         results = popup(shot, shot_path, state)
     elif state == "menu-checks":
         results = menu_checks(shot, shot_path)
-    elif state == "alt-tab":
+    elif state in ("alt-tab", "crowded-alt-tab"):
         results = switcher(shot, shot_path)
     elif state in ("dialog", "run-dialog", "end-session", "password-dialog", "restart-osd"):
         results = dialog(shot, shot_path)

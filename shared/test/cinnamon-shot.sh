@@ -3,15 +3,17 @@
 # window list, tray, clock), two windows, the second focused, its title cut, and two tray icons;
 # screenshot the screen. Each theme's test/cinnamon-shot.sh calls it with THEME_DIR (the built
 # theme) and PANEL_H (the panel height its README asks for).
-# usage: THEME_DIR=DIR [PANEL_H=30] [MENU_ICON=18] [SCALE=2] cinnamon-shot.sh OUT.png [STATE]   STATE: normal (default) | hover-start | hover-launcher | crowded | menu-open | attention | dialog | run-dialog | end-session | password-dialog | restart-osd | alt-tab | panel-menu | tooltip | notification | volume-osd | badge | calendar | menu-slider | workspace-osd | resize-popup | menu-checks | sound-devices | sound-player | audio-chooser | calendar-events | alt-tab-STYLE
+# usage: THEME_DIR=DIR [PANEL_H=30] [MENU_ICON=18] [SCALE=2] cinnamon-shot.sh OUT.png [STATE]   STATE: normal (default) | hover-start | hover-launcher | crowded | menu-open | attention | dialog | run-dialog | end-session | password-dialog | restart-osd | alt-tab | panel-menu | tooltip | notification | volume-osd | badge | calendar | menu-slider | workspace-osd | resize-popup | menu-checks | sound-devices | sound-player | audio-chooser | calendar-events | alt-tab-STYLE | crowded-alt-tab
 #   (alt-tab-STYLE: Alt-Tab in another switcher style, + written -: icons, thumbnails, icons-preview, preview, coverflow, timeline)
-# SCALE (1, 2 or 3): Cinnamon's UI scale, on a 1024x768 x SCALE screen.
+# SCALE (1, 2 or 3): Cinnamon's UI scale, on a SCREEN (default 1024x768, logical pixels) x SCALE screen; other
+#   sizes only for crowded-alt-tab (the other states click at 1024x768 places). WINDOWS: crowded-alt-tab's windows (30).
 # Needs: cinnamon xvfb imagemagick xdotool x11-utils dbus (system bus started if missing; sudo); the sound-* states
 # pulseaudio pulseaudio-utils, calendar-events evolution-data-server gir1.2-ecal-2.0 gir1.2-edataserver-1.2.
 set -euo pipefail
 OUT=$(realpath -m "$1"); STATE=${2:-normal}; export SCALE=${SCALE:-1} PANEL_H=${PANEL_H:-30} MENU_ICON=${MENU_ICON:-18}
 THEME=$(realpath "${THEME_DIR:?THEME_DIR: the built theme}"); NAME=$(basename "$THEME")
 [ -f "$THEME/cinnamon/cinnamon.css" ] || { echo "build first: no $THEME/cinnamon" >&2; exit 1; }
+rm -f "$OUT"   # the session's status is lost in the log filter below: no shot is the failure
 HOMEDIR=$(mktemp -d); trap 'rm -rf "$HOMEDIR"' EXIT
 mkdir -p "$HOMEDIR/.local/share/themes" "$HOMEDIR/.config/cinnamon/spices"
 ln -s "$THEME" "$HOMEDIR/.local/share/themes/$NAME"
@@ -48,7 +50,8 @@ dbus-send --system --print-reply --dest=org.freedesktop.DBus / org.freedesktop.D
   || { sudo mkdir -p /run/dbus; sudo rm -f /run/dbus/pid /run/dbus/system_bus_socket; sudo dbus-daemon --system --fork; }
 
 DISP=:94
-Xvfb $DISP -screen 0 $((1024 * SCALE))x$((768 * SCALE))x24 +extension GLX >/dev/null 2>&1 &
+SCREEN=${SCREEN:-1024x768}
+Xvfb $DISP -screen 0 $((${SCREEN%x*} * SCALE))x$((${SCREEN#*x} * SCALE))x24 +extension GLX >/dev/null 2>&1 &
 XVFB=$!
 trap 'kill $XVFB 2>/dev/null; rm -rf "$HOMEDIR"' EXIT
 for _ in $(seq 100); do xdpyinfo -display $DISP >/dev/null 2>&1 && break; sleep 0.05; done
@@ -264,6 +267,24 @@ w = Gtk.Window(title=sys.argv[1]); w.set_default_size(300, 200); w.set_icon_name
     xdotool mousemove $((990 * SCALE)) $((752 * SCALE)) mousemove $((992 * SCALE)) $((753 * SCALE)) click 1
     wait_js 'find("calendar-event-button").filter(b => b.get_paint_visibility()).length == 4 && find("popup-menu-content").some(m => m.get_paint_visibility() && m.get_parent().opacity == 255)' "the events"
     xdotool mousemove $((600 * SCALE)) $((100 * SCALE)) ;;
+  crowded-alt-tab)   # Alt-Tab with WINDOWS windows (more than fit across the screen), tabbed to the last: the list scrolled,
+    # with its arrows (and Cinnamon's scroll fades, which lay over the frame) at both ends
+    WINDOWS=${WINDOWS:-30}
+    for t in $(seq 3 "$WINDOWS"); do
+      python3 -c '
+import gi, sys; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk
+w = Gtk.Window(title=sys.argv[1]); w.set_default_size(300, 200); w.set_icon_name("text-editor"); w.connect("destroy", Gtk.main_quit); w.show_all(); Gtk.main()' "w$t" &
+    done
+    wait_js "items().length == $WINDOWS" "$WINDOWS windows"
+    xdotool mousemove $((600 * SCALE)) $((100 * SCALE))
+    for _ in 1 2 3 4 5; do   # Alt-Tab can be lost while the windows are still being mapped and focused: again
+      xdotool keydown alt key Tab
+      for _ in $(seq 40); do [ "$(eval_js 'find("switcher-list").length > 0')" = "(true, 'true')" ] && break 2; sleep 0.05; done
+      xdotool keyup alt
+    done
+    wait_js 'find("item-box").some(b => b.has_style_pseudo_class("selected")) && find("switcher-list").every(l => l.opacity == 255 && l.get_parent().opacity == 255)' "the switcher"
+    xdotool key --delay 150 --repeat $((WINDOWS - 2)) Tab
+    wait_js 'find("item-box")['$((WINDOWS - 1))'].has_style_pseudo_class("selected") && !find("switcher-list-item-container")[0].get_transition("anchor-x") && find("switcher-list").length == 2' "the scrolled list" ;;
   alt-tab-*)   # Alt-Tab in another style (set before Cinnamon started), Alt held after one Tab
     xdotool mousemove $((600 * SCALE)) $((100 * SCALE)) keydown alt key Tab
     wait_js 'let l = find("switcher-list"); let b = find("item-box"); l.length > 0 && l.every(x => x.opacity == 255 && x.get_parent().opacity == 255) && (b.length == 0 || b.some(x => x.has_style_pseudo_class("selected")))' "the switcher" ;;
@@ -318,7 +339,7 @@ case "$STATE" in badge)   # the first button's badge: x,y+width x height (device
   eval_js 'let w = windowList()._windows[0]; let b = w.notificationsBadge; let n = w.notificationsBadgeLabel.get_theme_node(); let [x, y] = b.get_transformed_position(); Math.round(x) + "," + Math.round(y) + "+" + Math.round(b.width) + "x" + Math.round(b.height) + " " + [0, 1, 2, 3].map(s => n.get_padding(s)).join(",")' \
     | sed "s/^(true, '\"//; s/\"')\$//" > "$OUT.badge" ;;
 esac
-case "$STATE" in alt-tab|alt-tab-*)   # the switcher list, then each item (* when selected)
+case "$STATE" in alt-tab|alt-tab-*|crowded-alt-tab)   # the switcher list, then each item (* when selected)
   eval_js 'let g = a => { let [x, y] = a.get_transformed_position(); return Math.round(x) + "," + Math.round(y) + "+" + a.width + "x" + a.height; };
     [g(find("switcher-list")[0])].concat(find("item-box").map(b => g(b) + (b.has_style_pseudo_class("selected") ? "*" : ""))).join(" ")' \
     | sed "s/^(true, '\"//; s/\"')\$//" > "$OUT.switcher"
@@ -357,3 +378,4 @@ kill %1 2>/dev/null || true
 SESSION
 dbus-run-session -- bash "$HOMEDIR/session.sh" 2>&1 >/dev/null | grep -v -iE 'dbus-daemon|portal|xapp|gvfs|fuse|pw.conf|spi|realtime|^\s*$|glycin|evolution|libedbus|calendar-server|traceback|^ +file |^    |enum\.py|ossighelper|source_remove|connection is closed|\^\^|~~' >&2 || true
 grep -iE "css|stylesheet|theme" "$HOMEDIR/cinnamon.log" | grep -v dbus-daemon | head -5 >&2 || true
+[ -f "$OUT" ] || { echo "cinnamon-shot: no screenshot taken" >&2; exit 1; }
