@@ -51,8 +51,7 @@ sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "shared/tools"))
 import msstyles  # noqa: E402
 from gen_tooltips import INFO_BK, INFO_TEXT  # noqa: E402
 from xpcommon import SHADOW  # noqa: E402
-import stcss  # noqa: E402
-from stcss import (BALLOON_CORNER, BALLOON_PAD, BALLOON_RADIUS, BALLOON_TAIL, BALLOON_TAIL_RIGHT,  # noqa: E402,F401
+from stcss import (BALLOON_PAD, BALLOON_RADIUS,  # noqa: E402,F401
                    DEFAULT_CSS, LOGO_SVG, pixel_svg, st_slices, svg_mask)
 from PIL import Image, ImageDraw, ImageFilter, ImageFont  # noqa: E402
 
@@ -101,7 +100,6 @@ SLIDER_FILL = 4         # the fill's height: the track's inner rows
 SLIDER_COLOUR = "Highlight"   # the handle's system colour (the fill is the thumb's green accent)
 MENU_GRAY = "ActiveCaption"   # greyed text in applet menus: the title bar's blue (the user's choice; the GTK theme's is GrayText)
 BALLOON_CLOSE = 14      # ToolTip.Close
-BALLOON_PIC = 80        # the calendar's balloon picture's width and body height (slices around a uniform middle)
 CALENDAR_DAY_RADIUS = 4   # the calendar's today box
 CHECK_SIZE = 13         # XP's check box and radio button
 MENU_ITEM_PAD = 6       # a popup menu item's sides; its separators are inset by it too (a separator is drawn
@@ -134,15 +132,6 @@ APPLET_PAD = (1, 4)     # each right-zone applet's padding (tray icons, the cloc
 TRAY_IMAGE_W = 2048     # the tray picture's width: wider than any right zone
 THUMB_W, THUMB_H = 250, 60      # the Themes chooser shows it 125px wide: exactly half size
 THUMB_TASK_W = 62               # its one window button (XP's own rules stretch it); the tray gets the rest
-
-
-def hexrgba(v):
-    return tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
-
-
-def balloon(w, h, tail=True):
-    """XP's tray balloon (stcss.balloon) in Windows' tooltip colours."""
-    return stcss.balloon(w, h, hexrgba(INFO_BK), hexrgba(INFO_TEXT), tail)
 
 
 def system_tiles(th):
@@ -266,7 +255,6 @@ def images(th, out):
         d.line([(i, n - i), (i, i), (n - i, i)], fill=tl)
         d.line([(i, n - i), (n - i, n - i), (n - i, i)], fill=br)
     save("menu-edge", edge)
-    save("calendar-balloon", balloon(BALLOON_PIC, BALLOON_PIC + BALLOON_TAIL))
     # the calendar's month and year arrows: XP's scroll bar arrow buttons (ScrollBar.ArrowBtn, left and right)
     for side, base in (("left", 8), ("right", 12)):
         for state, i in (("normal", 1), ("hot", 2), ("pressed", 3)):
@@ -599,8 +587,8 @@ def popups_css(th):
     drawn by code (bars and a round handle): a slider's track is XP's TrackBar.Track as its
     picture, Cinnamon's fill in the thumb's green, the handle SLIDER_COLOUR; a level (and the sound
     player's position) XP's progress track, Chunk's green inside. The calendar applet's popup as
-    XP's month calendar in its system colours (as gen_labels), on a balloon with its tail
-    (balloon()), the month arrows XP's scroll bar arrow buttons."""
+    XP's month calendar in its system colours (as gen_labels), in an applet menu's raised edge,
+    the month arrows XP's scroll bar arrow buttons."""
     rgb = lambda c: "rgb(%d, %d, %d)" % tuple(c[:3])  # noqa: E731
     sy = th.sys
     col = lambda cls, part, key: rgb(th.color(cls, part, None, key))  # noqa: E731
@@ -656,12 +644,6 @@ def popups_css(th):
         f".calendar-day-base:hover, .calendar-today:hover {{ background-color: transparent; }}",
         f".calendar-today, .calendar-today:hover, .calendar-not-today:selected {{ background-color: {sy('ActiveCaption')}; "
         f"color: {sy('Window')}; box-shadow: none; border-radius: {CALENDAR_DAY_RADIUS}px; }}",
-        # its popup as XP's tray balloon with its tail (the user's choice; XP's month calendar is a square
-        # white control): the balloon as a border image, its bottom right slice the tail (corner slices
-        # aren't stretched); no shadow, which would be the box's, under the tail too
-        f'.menu.calendar-background .popup-menu-content {{ border: 0; border-radius: 0; box-shadow: none; background-color: transparent; '
-        f'padding: 4px 4px {6 + BALLOON_TAIL}px 4px; border-image: url("calendar-balloon.svg") '
-        f'{st_slices(len(BALLOON_CORNER) + 2, BALLOON_TAIL + BALLOON_TAIL_RIGHT + 1, BALLOON_TAIL + len(BALLOON_CORNER) + 2, len(BALLOON_CORNER) + 2)}; }}',
         # the month and year arrows: XP's scroll bar arrow buttons (St.Buttons: :hover, :active held)
         *(f'.calendar-change-month-{cls}{p} {{ width: {SCROLL_W}px; height: {SCROLL_W}px; margin: 0 2px; color: transparent; '
           f'background-image: url("calendar-{side}-{state}.svg"); }}'

@@ -353,12 +353,12 @@ def slider(shot, shot_path):
 
 def calendar(shot, shot_path):
     """The calendar (OUT.png.calendar: a day, today, a weekday name): today's box ActiveTitle; a
-    day's cell on the balloon's InfoWindow."""
+    day's cell on the menu's Menu."""
     day, today, _ = (geo(f) for f in open(shot_path + ".calendar").read().split())
     got = shot.getpixel((today[0] + 2 * SCALE, today[1] + today[3] // 2))[:3]
     out = [report(got == c("ActiveTitle"), f"calendar today {got} (want ActiveTitle {c('ActiveTitle')})")]
     got = shot.getpixel((day[0] + SCALE, day[1] + SCALE))[:3]
-    out.append(report(got == c("InfoWindow"), f"calendar day's cell {got} (want InfoWindow {c('InfoWindow')})"))
+    out.append(report(got == c("Menu"), f"calendar day's cell {got} (want Menu {c('Menu')})"))
     return out
 
 
@@ -418,7 +418,7 @@ def extras(shot, shot_path, state):
         out += stcheck.labels(shot_path, c("InfoWindow"), {
             "calendar-event-time-past": (c(gc.MENU_GRAY), f"MENU_GRAY ({gc.MENU_GRAY})"),
             "calendar-event-countdown": (c(gc.MENU_GRAY), f"MENU_GRAY ({gc.MENU_GRAY})"),
-            "calendar-event-summary": (c("InfoText"), "InfoText")})
+            "calendar-event-summary": (c("MenuText"), "MenuText")})
     if state in ("alt-tab-icons", "alt-tab-thumbnails", "alt-tab-icons-preview", "alt-tab-coverflow", "alt-tab-timeline"):
         out += switcher(shot, shot_path)
     if state == "alt-tab-preview":   # the windows only: Cinnamon lays no list out (its box at 0,0)

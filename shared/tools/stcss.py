@@ -1,6 +1,6 @@
 """Helpers for the Cinnamon desktop themes (St, Cinnamon's toolkit, not GTK), shared by both
 themes' gen_cinnamon.py: pictures as pixel SVGs, border-image slices in the order St's painter
-uses them, XP's tray balloon shape, and the Cinnamon logo read from the installed Cinnamon.
+uses them, XP's balloon metrics, and the Cinnamon logo read from the installed Cinnamon.
 """
 import re
 import xml.etree.ElementTree as ET
@@ -13,36 +13,6 @@ LOGO_SVG = "/usr/share/icons/hicolor/scalable/apps/cinnamon-symbolic.svg"
 
 BALLOON_RADIUS = 7      # XP's balloon tip (a real XP's tray balloons): its corners (a 1px border),
 BALLOON_PAD = (6, 11, 9, 11)   # its contents' inset inside the border (top, right, bottom, left)
-BALLOON_CORNER = ((5, 9999), (3, 5), (2, 3), (1, 2), (1, 1), (0, 1))   # a balloon corner's line, per row from the
-                        # edge: its first and last pixel in from the side (a real XP's; further rows: the side's)
-BALLOON_TAIL, BALLOON_TAIL_RIGHT = 20, 15   # its tail's height; its straight side, in from the right edge
-
-
-def balloon(w, h, face, line, tail=True):
-    """XP's tray balloon, w x h (the tail's BALLOON_TAIL rows included when `tail`), as a real XP's
-    (screenshots): `face` in a 1px `line` (RGBA tuples), corners of BALLOON_CORNER's profile, and the tail
-    from the bottom edge, its straight side BALLOON_TAIL_RIGHT from the right edge, its other a
-    2px-stepped diagonal down to it, BALLOON_TAIL rows tall."""
-    img = Image.new("RGBA", (w, h))
-    px = img.load()
-    bh = h - BALLOON_TAIL if tail else h
-    for y in range(bh):
-        dy = min(y, bh - 1 - y)
-        a, b = BALLOON_CORNER[dy] if dy < len(BALLOON_CORNER) else (0, 0)
-        for x in range(w):
-            dx = min(x, w - 1 - x)
-            if dx >= a:
-                px[x, y] = line if dx <= b else face
-    if tail:
-        tr = w - 1 - BALLOON_TAIL_RIGHT          # the straight side's column
-        tl = tr - BALLOON_TAIL + 1               # the diagonal's first column at the bottom line
-        for x in range(tl + 1, tr):
-            px[x, bh - 1] = face
-        for r in range(1, BALLOON_TAIL + 1):
-            y = bh - 1 + r
-            for x in range(tl + r - 1, tr + 1):
-                px[x, y] = line if x in (tl + r - 1, tl + r, tr) else face
-    return img
 
 
 def pixel_svg(img, checkers=()):

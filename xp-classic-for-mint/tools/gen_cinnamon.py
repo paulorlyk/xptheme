@@ -33,10 +33,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))   # python -I omits the
 import classic  # noqa: E402
 import classiccss  # noqa: E402,F401  (puts ../shared/tools on the path)
 import scheme  # noqa: E402
-import stcss  # noqa: E402
 from gen_checks import checkbox, radio  # noqa: E402
 from gen_thumbnail import label_font  # noqa: E402
-from stcss import (BALLOON_CORNER, BALLOON_PAD, BALLOON_RADIUS, BALLOON_TAIL, BALLOON_TAIL_RIGHT,  # noqa: E402
+from stcss import (BALLOON_PAD, BALLOON_RADIUS,  # noqa: E402
                    DEFAULT_CSS, LOGO_SVG, pixel_svg, st_slices, svg_mask)
 from xpcommon import BOX, BUTTON_HEIGHT, BUTTON_WIDTH, SHADOW  # noqa: E402
 
@@ -103,7 +102,6 @@ BALLOON_CLOSE_GLYPH = (["##.....##",   # its x, measured on a real XP's balloon 
                         ".###.###.",
                         "###...###",
                         "##.....##"], (4, 5))
-BALLOON_PIC = 80        # the calendar's balloon picture's width and body height
 CALENDAR_DAY_RADIUS = 4
 MENU_ITEM_PAD = 6       # a popup menu item's sides; separators are inset by it too
 OSD_PAD = (12, 18)      # an OSD's contents inside its balloon: top/bottom, sides
@@ -230,9 +228,7 @@ def images(sch, out):
     save("slider-track", track)
     # the OSDs' level and the player's position: the progress bar's thin sunken edge round ButtonFace
     save("level-track", edge(sch, (SLIDER_PIC, LEVEL_H), classic.THIN_SUNKEN))
-    # the calendar's balloon (with XP's tail) and month arrows (scroll bar arrow buttons)
-    save("calendar-balloon", stcss.balloon(BALLOON_PIC, BALLOON_PIC + BALLOON_TAIL, rgba(sch, "InfoWindow"),
-                                           rgba(sch, "WindowFrame")))
+    # the calendar's month arrows (scroll bar arrow buttons)
     for side_, glyph in (("left", classic.arrow("left")), ("right", classic.arrow("right"))):
         for state in ("normal", "pressed"):
             save(f"calendar-{side_}-{state}", classic.glyph_button(sch, (sw, sw), glyph, state).convert("RGBA"))
@@ -492,9 +488,9 @@ def popups_css(sch):
         f'.toggle-switch {{ width: {BOX}px; height: {BOX}px; background-image: url("popup-check-off.svg"); }}',
         '.toggle-switch:checked { background-image: url("popup-check-on.svg"); }',
     ] + checks + [
-        # the calendar as XP's month calendar (gen_labels' colours) on a balloon with its tail
+        # the calendar as XP's month calendar (gen_labels' colours) in an applet menu
         f".calendar, .calendar-main-box, .calendar-events-main-box, .calendar-month-label, .calendar-today-day-label, "
-        f".calendar-today-date-label, .calendar-events-date-label, .calendar-events-no-events-label, .calendar-event-summary {{ color: {info_text}; }}",
+        f".calendar-today-date-label, .calendar-events-date-label, .calendar-events-no-events-label, .calendar-event-summary {{ color: {text}; }}",
         f".calendar-day-base {{ border-radius: 0; color: {sy('WindowText')}; }}",
         f".calendar-work-day, .calendar-nonwork-day {{ color: {sy('WindowText')}; }}",
         f".calendar-other-month-day {{ color: {gray}; }}",
@@ -502,9 +498,6 @@ def popups_css(sch):
         ".calendar-day-base:hover, .calendar-today:hover { background-color: transparent; }",
         f".calendar-today, .calendar-today:hover, .calendar-not-today:selected {{ background-color: {sy('ActiveTitle')}; "
         f"color: {sy('TitleText')}; box-shadow: none; border-radius: {CALENDAR_DAY_RADIUS}px; }}",
-        f'.menu.calendar-background .popup-menu-content {{ border: 0; border-radius: 0; box-shadow: none; background-color: transparent; '
-        f'padding: 4px 4px {6 + BALLOON_TAIL}px 4px; border-image: url("calendar-balloon.svg") '
-        f'{st_slices(len(BALLOON_CORNER) + 2, BALLOON_TAIL + BALLOON_TAIL_RIGHT + 1, BALLOON_TAIL + len(BALLOON_CORNER) + 2, len(BALLOON_CORNER) + 2)}; }}',
         # its month and year arrows: scroll bar arrow buttons (Classic has no hover)
         *(f'.calendar-change-month-{cls}{p} {{ width: {sch.need_metrics("scroll bars").scroll_width}px; '
           f'height: {sch.need_metrics("scroll bars").scroll_width}px; margin: 0 2px; color: transparent; '
@@ -515,12 +508,12 @@ def popups_css(sch):
           for cls, side in (("back", "right"), ("forward", "left"))
           for state, p in (("normal", ""), ("normal", ":hover"), ("pressed", ":active"), ("pressed", ":hover:active"))),
         f".calendar-today-home-button, .calendar-today-home-button-enabled, .calendar-event-button, "
-        f".calendar-events-no-events-button {{ border-radius: 0; color: {info_text}; }}",
+        f".calendar-events-no-events-button {{ border-radius: 0; color: {text}; }}",
         f".calendar-today-home-button:hover, .calendar-today-home-button-enabled:hover, .calendar-event-button:hover, "
         f".calendar-events-no-events-button:hover {{ background-color: {hil}; color: {hil_text}; border-color: {hil}; }}",
         f".calendar-events-main-box {{ border-color: {shadow}; }}",
         f".calendar-events-no-events-icon {{ color: {gray}; }}",
-        f".calendar-event-time-present, .calendar-event-time-future {{ color: {info_text}; }}",
+        f".calendar-event-time-present, .calendar-event-time-future {{ color: {text}; }}",
         f".calendar-event-time-present:all-day, .calendar-event-countdown:soon, .calendar-event-countdown:imminent {{ color: {sy('ActiveTitle')}; }}",
         ".calendar-event-countdown:imminent { font-weight: bold; }",
         # Cinnamon's other greyed text (its greys are for dark menus)
