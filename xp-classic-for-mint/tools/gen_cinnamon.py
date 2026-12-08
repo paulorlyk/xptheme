@@ -54,6 +54,7 @@ TASK_W = 163            # a window button (XP's 160) and its gap: the window lis
 TASK_GAP = 3            # the clear columns after each window button
 TASK_ICON_X = 4         # its icon, 16px, in from the button's edge: inside the 2px edge and 2px
 TASK_TEXT_GAP = 3       # icon to title
+PROGRESS_ALPHA = 0.4    # a window's progress (Cinnamon's overlay on its button): Hilight, this opaque, inside the edge
 TASK_TEXT_RIGHT = 8     # a cut title ends this far before the picture's edge (the gap, the edge, 3px)
 TRAY_RIGHT = 2          # the tray box ends this far from the screen edge
 TRAY_PIC = 32           # the tray picture's width (its slices around a uniform middle)
@@ -174,6 +175,14 @@ def images(sch, out):
     flash.paste(rgba(sch, "Hilight"), (0, BUTTON_Y, TASK_W - TASK_GAP, BUTTON_Y + BUTTON_H))
     save("task-flash", flash)
     save("task-pressed", *checked(sch, TASK_W - TASK_GAP, TASK_GAP))
+    # a window's progress (XP has none): the button's face, inside its edge, tinted in Hilight (the
+    # progress bar's colour); Cinnamon lays it over the whole button (icon and title too) and clips
+    # it at the progress
+    n = len(classic.BUTTON["normal"])
+    tint = Image.new("RGBA", (TASK_W, PANEL_H))
+    tint.paste(rgba(sch, "Hilight")[:3] + (round(255 * PROGRESS_ALPHA),),
+               (n, BUTTON_Y + n, TASK_W - TASK_GAP - n, BUTTON_Y + BUTTON_H - n))
+    save("task-progress", tint)
     # the tray: a thin sunken box, TRAY_RIGHT clear columns after it
     save("tray", edge(sch, (TRAY_PIC, PANEL_H), classic.THIN_SUNKEN,
                       rect=(0, BUTTON_Y, TRAY_PIC - TRAY_RIGHT, BUTTON_Y + BUTTON_H)))
@@ -340,6 +349,9 @@ def css(sch):
            f"{gwl}:focus, {gwl}:focus:hover {{ {task('task-pressed')} background-color: transparent; }}",
            f"{gwl}.bottom.grouped-window-list-item-demands-attention, {gwl}.bottom.grouped-window-list-item-demands-attention:hover {{ "
            f"{task('task-flash')} background-color: transparent; color: {sy('HilightText')}; }}",
+           "",
+           "/* a window's progress (Cinnamon's overlay, the whole button clipped at the progress): the face tinted */",
+           f"{wl} .progress, {gwl} .progress {{ background-color: transparent; {task('task-progress')} }}",
            "",
            "/* the tray and clock: a thin sunken box */",
            f'.panel-bottom .panelRight, .panel-bottom .panelRight:ltr {{ background-image: none; '

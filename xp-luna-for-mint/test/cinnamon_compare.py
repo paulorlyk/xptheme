@@ -42,6 +42,23 @@ def over_bar(th, part_img):
     return bar.convert("RGB")
 
 
+def progress_tint(th, ref, clip):
+    """A window button with a window's progress: Chunk's green at PROGRESS_ALPHA over the button's face
+    (inside its outer line), left of `clip`. Returns the button with its face clear (compared exactly)
+    and the tinted face alone (GL's blend rounds some pixels a level off the exact blend)."""
+    face = th.draw("taskband::toolbar", "button", 1, (gc.TASK_W, H)).getchannel("A")
+    green = th.color("progress", "chunk", None, "FillColorHint")
+    a = round(255 * gc.PROGRESS_ALPHA)
+    rest, tint = ref.convert("RGBA"), Image.new("RGBA", ref.size)
+    for y in range(1, H - 1):
+        for x in range(1, min(clip, gc.TASK_W - 1)):
+            if all(face.getpixel((x + dx, y + dy)) for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+                f = ref.getpixel((x, y))
+                tint.putpixel((x, y), tuple(round((g * a + v * (255 - a)) / 255) for g, v in zip(green, f)) + (255,))
+                rest.putpixel((x, y), (0, 0, 0, 0))
+    return rest, tint
+
+
 SCALE = 1
 
 
@@ -600,11 +617,18 @@ def main():
     first = over_bar(th, th.draw("taskband", "flashbutton", 1, (gc.TASK_W, H)) if state == "attention"
                      else th.draw("taskband::toolbar", "button", 1, (gc.TASK_W, H)))
     second = over_bar(th, th.draw("taskband::toolbar", "button", 3, (gc.TASK_W, H)))
-    for name, ref, x in () if x0 is None else (("first window button" + (" (attention)" if state == "attention" else ""), first, x0),
-                         ("focused window button", second, x0 + gc.TASK_W)):
+    tints = [None, None]
+    if state == "progress":   # Cinnamon's overlay clipped at each window's progress (cinnamon-shot.sh's), at whole pixels here
+        (first, tints[0]), (second, tints[1]) = (progress_tint(th, ref, gc.TASK_W * p // 100) for ref, p in ((first, 40), (second, 70)))
+    for (name, ref, x), tint in zip(() if x0 is None else (("first window button" + (" (attention)" if state == "attention" else ""), first, x0),
+                                    ("focused window button", second, x0 + gc.TASK_W)), tints):
         # the title area ends TASK_TEXT_RIGHT before the edge: a cut title (the second's) mustn't reach past it
-        bad, worst, n = compare(shot, ref, x, top, (gc.TASK_ICON_X - 2 - gc.TASK_SHIFT, 4, gc.TASK_W - (gc.TASK_TEXT_RIGHT - gc.TASK_SHIFT), 26))
+        text = (gc.TASK_ICON_X - 2 - gc.TASK_SHIFT, 4, gc.TASK_W - (gc.TASK_TEXT_RIGHT - gc.TASK_SHIFT), 26)
+        bad, worst, n = compare(shot, ref, x, top, text)
         results.append(report(bad == 0, f"{name} at x {x}: {bad} of {n} px differ outside its icon and title, max {worst}"))
+        if tint is not None:
+            bad, worst, n = compare(shot, tint, x, top, text)
+            results.append(report(worst <= 1, f"{name}'s progress tint: {bad} of {n} px differ outside its icon and title, max {worst} (1 allowed)"))
 
     tray = over_bar(th, th.draw("traynotifyhoriz::traynotify", "background", 1, (gc.TRAY_IMAGE_W, H)))
     left = tray.crop((0, 0, gc.TRAY_ICONS_X, H))       # up to where the tray's content starts

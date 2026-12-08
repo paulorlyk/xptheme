@@ -14,7 +14,7 @@ run() {   # scale state [name: the shot's, for a state run again with other sett
   build/venv/bin/python -I test/cinnamon_compare.py "$f.png" "$2" "$1" || fail=1
 }
 for scale in 1 2; do
-  for state in ${STATES:-normal hover-start hover-launcher crowded menu-open attention dialog run-dialog end-session password-dialog restart-osd alt-tab panel-menu tooltip notification volume-osd badge calendar menu-slider workspace-osd resize-popup menu-checks sound-devices sound-player audio-chooser calendar-events alt-tab-icons alt-tab-thumbnails alt-tab-icons-preview alt-tab-preview alt-tab-coverflow alt-tab-timeline crowded-alt-tab}; do run $scale $state; done
+  for state in ${STATES:-normal hover-start hover-launcher crowded menu-open attention dialog run-dialog end-session password-dialog restart-osd alt-tab panel-menu tooltip notification volume-osd badge progress calendar menu-slider workspace-osd resize-popup menu-checks sound-devices sound-player audio-chooser calendar-events alt-tab-icons alt-tab-thumbnails alt-tab-icons-preview alt-tab-preview alt-tab-coverflow alt-tab-timeline crowded-alt-tab}; do run $scale $state; done
 done
 [ -n "${STATES:-}" ] || run 3 normal
 # Cinnamon 6.6 sizing the switcher's list for 64px icons while its items keep 96px ones (it picks

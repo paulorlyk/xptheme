@@ -19,6 +19,7 @@ round a uniform face, which St stretches exactly, so every check is exact; the p
   - the tray: a thin sunken box ending TRAY_RIGHT from the screen edge.
 The popups and dialogs: their edges and faces at the places the shot script wrote.
 """
+import math
 import sys
 from pathlib import Path
 
@@ -112,6 +113,26 @@ def at(shot, x, y):
     return shot.getpixel((x * SCALE + SCALE // 2, y * SCALE + SCALE // 2))[:3]
 
 
+PROGRESS = (40, 70)   # the progress state's windows (cinnamon-shot.sh)
+
+
+def progress_tint(ref, x0, y0, x1, y1, clip):
+    """A device-size button reference with Cinnamon's progress overlay: Hilight at PROGRESS_ALPHA over
+    (x0, y0)-(x1, y1) left of `clip`. Returns the button with that face clear (compared exactly) and
+    the tinted face alone (GL's blend rounds some pixels a level off the exact blend); the column the
+    clip cuts is in neither."""
+    rest, tint = ref.copy(), Image.new("RGBA", ref.size)
+    a = round(255 * gc.PROGRESS_ALPHA)
+    hl = c("Hilight")
+    for y in range(y0, y1):
+        for x in range(x0, min(x1, math.ceil(clip))):
+            p = ref.getpixel((x, y))
+            if p[3] and x + 1 <= clip:
+                tint.putpixel((x, y), tuple(round((h * a + f * (255 - a)) / 255) for h, f in zip(hl, p[:3])) + (255,))
+            rest.putpixel((x, y), (0, 0, 0, 0))
+    return rest, tint
+
+
 def panel(shot, state, shot_path):
     out = []
     width = shot.width // SCALE
@@ -164,8 +185,16 @@ def panel(shot, state, shot_path):
             ref, name, n = panel_button(w, classic.BUTTON["normal"], gap=gc.TASK_GAP), "normal", 2
         S = SCALE
         text = ((gc.TASK_ICON_X - 1) * S, (gc.BUTTON_Y + n) * S, wi - gc.TASK_TEXT_RIGHT * S, (gc.BUTTON_Y + gc.BUTTON_H - n) * S)
-        bad, worst, cnt = dev_compare(shot, device(ref, wi, H * S), xi, top * S, text)
+        dref, tint = device(ref, wi, H * S), None
+        if state == "progress":   # the face inside the edge tinted up to Cinnamon's clip
+            clip = max(wi * PROGRESS[k] / 100, 1)
+            dref, tint = progress_tint(dref, n * S, (gc.BUTTON_Y + n) * S, wi - (gc.TASK_GAP + n) * S, (gc.BUTTON_Y + gc.BUTTON_H - n) * S, clip)
+            name += f", {PROGRESS[k]}% progress"
+        bad, worst, cnt = dev_compare(shot, dref, xi, top * S, text)
         out.append(report(bad == 0, f"window button {k + 1} ({name}, {wi // SCALE}px) at device x {xi}: {bad} of {cnt} px differ outside its icon and title, max {worst}"))
+        if tint is not None:
+            bad, worst, cnt = dev_compare(shot, tint, xi, top * S, text)
+            out.append(report(worst <= 1, f"window button {k + 1}'s progress tint: {bad} of {cnt} px differ outside its icon and title, max {worst} (1 allowed)"))
 
     # the tray: from the screen edge, TRAY_RIGHT bare columns, then the box; its left edge where the
     # box's top line (ButtonShadow) ends

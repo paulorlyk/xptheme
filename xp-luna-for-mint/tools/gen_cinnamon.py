@@ -54,7 +54,7 @@ from xpcommon import SHADOW  # noqa: E402
 import stcss  # noqa: E402
 from stcss import (BALLOON_CORNER, BALLOON_PAD, BALLOON_RADIUS, BALLOON_TAIL, BALLOON_TAIL_RIGHT,  # noqa: E402,F401
                    DEFAULT_CSS, LOGO_SVG, pixel_svg, st_slices, svg_mask)
-from PIL import Image, ImageDraw, ImageFont  # noqa: E402
+from PIL import Image, ImageDraw, ImageFilter, ImageFont  # noqa: E402
 
 PANEL_H = 30            # XP's taskbar
 START_ICON_X, START_ICON = 8, 18  # the logo in the flag's place
@@ -123,6 +123,7 @@ MENU_STRETCH = 1024     # rows in the start menu pictures' stretched middles (ta
 TASK_W = 160            # a window button: the window list's default button-width 150 + 10px padding
 TASK_ICON_X = 10        # its icon, 16px, vertically centred
 TASK_TEXT_GAP = 3       # icon to title (the title's first pixel 30px in)
+PROGRESS_ALPHA = 0.5    # a window's progress (Cinnamon's overlay on its button): Chunk's green, this opaque, inside the edge
 TASK_TEXT_RIGHT = 8     # a cut title ends this far before the edge: the button's ContentMargins (4)
                         # + the toolbar's padding (4); a real XP's "Untitled - Not..." ends 12px in
 TASK_SHIFT = 0          # the icon this much left of XP's place and a cut title's "..." this much right (0: XP's,
@@ -184,6 +185,14 @@ def images(th, out):
     for name, state in (("normal", 1), ("hot", 2), ("pressed", 3), ("hotpressed", 6)):
         save(f"task-{name}", th.draw("taskband::toolbar", "button", state, (TASK_W, PANEL_H)))
     save("task-flash", th.draw("taskband", "flashbutton", 1, (TASK_W, PANEL_H)))
+    # a window's progress (XP has none): the button's face, inside its outer line, tinted in Chunk's
+    # green; Cinnamon lays it over the whole button (icon and title too) and clips it at the progress
+    face = Image.new("L", (TASK_W + 2, PANEL_H + 2))   # (a clear border, so the picture's edges erode too)
+    face.paste(th.draw("taskband::toolbar", "button", 1, (TASK_W, PANEL_H)).getchannel("A").point(lambda a: 255 if a else 0), (1, 1))
+    face = face.filter(ImageFilter.MinFilter(3)).crop((1, 1, TASK_W + 1, PANEL_H + 1))
+    tint = Image.new("RGBA", (TASK_W, PANEL_H), (0, 0, 0, 0))
+    tint.paste(th.color("progress", "chunk", None, "FillColorHint") + (round(255 * PROGRESS_ALPHA),), mask=face)
+    save("task-progress", tint)
     save("quick-hot", th.draw("taskbar::toolbar", "button", 2, (QUICK_W, PANEL_H)))
     save("tray", th.draw("traynotifyhoriz::traynotify", "background", 1, (TRAY_IMAGE_W, PANEL_H)))
 
@@ -419,6 +428,9 @@ def css(th):
            f"{gwl}:focus {{ {task('task-pressed', task_l, task_r)} background-color: transparent; }}",
            f"{gwl}:focus:hover {{ {task('task-hotpressed', task_l, task_r)} }}",
            f"{gwl}.bottom.grouped-window-list-item-demands-attention, {gwl}.bottom.grouped-window-list-item-demands-attention:hover {{ {task('task-flash', flash_l, flash_r)} background-color: transparent; }}",
+           "",
+           "/* a window's progress (Cinnamon's overlay, the whole button clipped at the progress): the face tinted */",
+           f"{wl} .progress, {gwl} .progress {{ background-color: transparent; {task('task-progress', task_l, task_r)} }}",
            "",
            "/* the tray and clock */",
            f'.panel-bottom .panelRight, .panel-bottom .panelRight:ltr {{ background-image: url("tray.svg"); '

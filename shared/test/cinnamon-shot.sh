@@ -3,7 +3,7 @@
 # window list, tray, clock), two windows, the second focused, its title cut, and two tray icons;
 # screenshot the screen. Each theme's test/cinnamon-shot.sh calls it with THEME_DIR (the built
 # theme) and PANEL_H (the panel height its README asks for).
-# usage: THEME_DIR=DIR [PANEL_H=30] [MENU_ICON=18] [SCALE=2] cinnamon-shot.sh OUT.png [STATE]   STATE: normal (default) | hover-start | hover-launcher | crowded | menu-open | attention | dialog | run-dialog | end-session | password-dialog | restart-osd | alt-tab | panel-menu | tooltip | notification | volume-osd | badge | calendar | menu-slider | workspace-osd | resize-popup | menu-checks | sound-devices | sound-player | audio-chooser | calendar-events | alt-tab-STYLE | crowded-alt-tab
+# usage: THEME_DIR=DIR [PANEL_H=30] [MENU_ICON=18] [SCALE=2] cinnamon-shot.sh OUT.png [STATE]   STATE: normal (default) | hover-start | hover-launcher | crowded | menu-open | attention | dialog | run-dialog | end-session | password-dialog | restart-osd | alt-tab | panel-menu | tooltip | notification | volume-osd | badge | calendar | menu-slider | workspace-osd | resize-popup | menu-checks | sound-devices | sound-player | audio-chooser | calendar-events | progress | alt-tab-STYLE | crowded-alt-tab
 #   (alt-tab-STYLE: Alt-Tab in another switcher style, + written -: icons, thumbnails, icons-preview, preview, coverflow, timeline)
 # SCALE (1, 2 or 3): Cinnamon's UI scale, on a SCREEN (default 1024x768, logical pixels) x SCALE screen; other
 #   sizes only for crowded-alt-tab (the other states click at 1024x768 places). WINDOWS: crowded-alt-tab's windows (30).
@@ -169,6 +169,11 @@ w = Gtk.Window(title=sys.argv[1]); w.set_default_size(300, 200); w.set_icon_name
     xdotool mousemove $((600 * SCALE)) $((300 * SCALE))
     eval_js 'for (let w of windowList()._windows) { w.notificationsBadgeLabel.text = "2"; w.notificationsBadge.show(); w.actor.queue_relayout(); } true' >/dev/null
     wait_js 'windowList()._windows.every(w => w.notificationsBadge.visible && w.notificationsBadge.width > 0)' "the badges" ;;
+  progress)   # windows' progress (an app's _NET_WM_XAPP_PROGRESS, as Nemo's copies): the first at 40%, the focused one at 70%
+    xdotool mousemove $((600 * SCALE)) $((300 * SCALE))
+    xprop -id "$(xdotool search --name '^untitled - Paint$' | head -1)" -f _NET_WM_XAPP_PROGRESS 32c -set _NET_WM_XAPP_PROGRESS 40
+    xprop -id "$(xdotool search --name '^Untitled - Notepad' | head -1)" -f _NET_WM_XAPP_PROGRESS 32c -set _NET_WM_XAPP_PROGRESS 70
+    wait_js 'windowList()._windows.every(w => w.progressOverlay.visible)' "the progress" ;;
   calendar)   # the clock's popup (the calendar applet), opened by a click
     xdotool mousemove $((990 * SCALE)) $((752 * SCALE)) mousemove $((992 * SCALE)) $((753 * SCALE)) click 1
     wait_js 'find("calendar").some(c => c.get_paint_visibility()) && find("popup-menu-content").some(m => m.get_paint_visibility() && m.get_parent().opacity == 255)' "the calendar"
