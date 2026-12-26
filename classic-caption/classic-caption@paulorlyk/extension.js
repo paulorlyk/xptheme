@@ -250,6 +250,11 @@ class Caption {
         // second finds nothing changed
         on(win, 'size-changed', () => this.resized());
         on(actor, 'notify::size', () => this.resized());
+        // on Wayland an X11 window's picture is added after the window is created: stay above it
+        on(actor, 'actor-added', (_, child) => {
+            if (child !== this.box)
+                actor.set_child_above_sibling(this.box, null);
+        });
         this.destroyId = actor.connect('destroy', () => this.destroy(true));
         this.waiting = fresh;
         if (fresh)

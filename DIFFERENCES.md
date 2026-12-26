@@ -15,6 +15,7 @@ Both themes:
 - Desktop: a notification's close button is half transparent until hovered (Cinnamon's JS sets its opacity; XP's is always solid).
 - Desktop: the start menu keeps Cinnamon's layout: one header across the whole menu, and the user's name can't sit beside the picture.
 - The window icon and the left-aligned title need the optional caption extension (Muffin draws no icon and centres the title).
+- On Wayland GTK 3 apps draw their own title bars: XP's caption and frame, but the title is centred in dialogs and without the app's icon (README), the icon is scaled down from GTK's 20px (slightly soft), and Cinnamon doesn't count the 3px frame as part of the window, so a tiled window's is off-screen or over its neighbour. A few windows have only the caption (Firefox with the system's title bar) or the frame inside their border. Apps with their own header bar have no XP frame, as on X11, but their dialogs do. GTK 4, Qt and Electron apps keep their own look.
 - The caption extension copies XP's looks, not its behaviour: the icon opens the window menu only with the `menu:…` button layout (Muffin's invisible menu button under it), double-clicking it doesn't close the window, and a right-to-left window's caption isn't mirrored (XP puts the icon at the right).
 - Desktop: Alt-Tab is Cinnamon's layout (XP shows one title, in a sunken box under the icons); the slider's thumb is a circle (Cinnamon draws it).
 

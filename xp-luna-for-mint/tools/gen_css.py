@@ -31,6 +31,9 @@ linear-gradients with hard colour stops instead of repeating bitmaps: GTK 3 rend
 blend with transparency, which made the caption semi-transparent at 2x scaling.
 Gradients are resolution independent and stay opaque.
 
+Muffin frames only X11 windows. GTK 3 apps that draw their own frame, which on Wayland is all of
+them, get the same one from client_side().
+
 The side frames are XP's 31-row bitmaps stretched over the window's height,
 one hard-stop gradient per column (nearest sampling, as uxtheme stretches them).
 
@@ -43,10 +46,12 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # python -I omits the script dir
 sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "shared/tools"))   # ninegrid, gtkcss
+import csd  # noqa: E402
 import gen_assets  # noqa: E402
 import msstyles  # noqa: E402
 import muffin  # noqa: E402
 import ninegrid  # noqa: E402
+from lunacss import BOOST, save  # noqa: E402
 
 W = "window.ssd"
 DECO = f"{W} decoration"
@@ -132,6 +137,32 @@ def bottom_frame(pfx, assets):
     return imgs, size, pos
 
 
+def caption(pfx, kind, assets):
+    """A caption's layers (kind: "" or "max-", a maximised window's): end caps and stretched middle."""
+    l = Image.open(assets / f"{pfx}{kind}title-left.png").width
+    r = Image.open(assets / f"{pfx}{kind}title-right.png").width
+    mid = Image.open(assets / f"{pfx}{kind}title-tile.png").convert("RGBA")
+    imgs, size, pos = [a(f"{pfx}{kind}title-left"), a(f"{pfx}{kind}title-right")], ["auto", "auto"], \
+        ["left top", "right top"]
+    flat = []
+    for y in range(mid.height):
+        row = [mid.getpixel((x, y)) for x in range(mid.width)]
+        if len(set(row)) == 1:
+            flat.append(row[0])
+            continue
+        # XP stretches (caption) or tiles (maximised caption) the centre columns:
+        # one 1px row layer
+        flat.append((0, 0, 0, 0))
+        imgs.append(ninegrid.fixed_stops(row, "to right").replace("linear-", "repeating-linear-", 1)
+                    if kind == "max-" else ninegrid.stretched_stops(row, "to right"))
+        size.append(f"calc(100% - {l + r}px) 1px")
+        pos.append(f"{l}px {y}px")
+    imgs.append(ninegrid.fixed_stops(flat, "to bottom"))
+    size.append(f"calc(100% - {l + r}px) {{h}}")
+    pos.append(f"{l}px 0")
+    return imgs, size, pos
+
+
 def css(assets, th):
     TITLE_ACTIVE = th.sys("CaptionText")
     TITLE_INACTIVE = th.sys("InactiveCaptionText")
@@ -150,32 +181,8 @@ def css(assets, th):
     # paints nothing and every bitmap is drawn by the (unrounded) decoration.
     # The caption colour spans only the middle (between the end caps), so nothing
     # is painted under the caps' transparent corner pixels.
-    def caption(pfx, kind):
-        l = Image.open(assets / f"{pfx}{kind}title-left.png").width
-        r = Image.open(assets / f"{pfx}{kind}title-right.png").width
-        mid = Image.open(assets / f"{pfx}{kind}title-tile.png").convert("RGBA")
-        imgs, size, pos = [a(f"{pfx}{kind}title-left"), a(f"{pfx}{kind}title-right")], ["auto", "auto"], \
-            ["left top", "right top"]
-        flat = []
-        for y in range(mid.height):
-            row = [mid.getpixel((x, y)) for x in range(mid.width)]
-            if len(set(row)) == 1:
-                flat.append(row[0])
-                continue
-            # XP stretches (caption) or tiles (maximised caption) the centre columns:
-            # one 1px row layer
-            flat.append((0, 0, 0, 0))
-            imgs.append(ninegrid.fixed_stops(row, "to right").replace("linear-", "repeating-linear-", 1)
-                        if kind == "max-" else ninegrid.stretched_stops(row, "to right"))
-            size.append(f"calc(100% - {l + r}px) 1px")
-            pos.append(f"{l}px {y}px")
-        imgs.append(ninegrid.fixed_stops(flat, "to bottom"))
-        size.append(f"calc(100% - {l + r}px) {{h}}")
-        pos.append(f"{l}px 0")
-        return imgs, size, pos
-
     for pfx, sel in (("", DECO), ("inactive-", f"{DECO}:backdrop")):
-        cimg, csize, cpos = caption(pfx, "")
+        cimg, csize, cpos = caption(pfx, "", assets)
         limg, lsize, lpos = side_frame(assets / f"{pfx}frame-left.png", False)
         rimg, rsize, rpos = side_frame(assets / f"{pfx}frame-right.png", True)
         bimg, bsize, bpos = bottom_frame(pfx, assets)
@@ -188,7 +195,7 @@ def css(assets, th):
             background_size=", ".join([s.replace("{h}", f"{TITLE_H}px") for s in csize] + bsize + lsize + rsize),
             background_position=", ".join(cpos + bpos + lpos + rpos)))
         # maximised: XP shows a 26px caption (its top rows are off-screen) and no frame
-        cimg, csize, cpos = caption(pfx, "max-")
+        cimg, csize, cpos = caption(pfx, "max-", assets)
         out.append(rule(sel.replace(f"{W} ", f"{W}.maximized ", 1),
             padding="0",
             background_image=", ".join(cimg),
@@ -253,7 +260,78 @@ def css(assets, th):
             out.append(rule(f"{b}:active, {b}:backdrop:active, {b}:hover:active",
                             background_image=a(f"box-{m}btn-{f}-pressed")))
 
-    return "\n".join(out)
+    return "\n".join(out + client_side(assets, th))
+
+
+NOTCH_R = 5        # the largest corner radius that leaves XP's opaque pixels whole
+
+
+def client_side(assets, th):
+    """The same frame on GTK windows with GTK's own title bar (shared/tools/csd.py). GTK places the
+    buttons without Muffin's offsets, so they are plain bitmaps."""
+    for pfx, state in (("", 1), ("inactive-", 2)):
+        for name, img in gen_assets.buttons(th, state).items():
+            save(img, assets, pfx + name)
+
+    def painted(*parts, height):
+        imgs, size, pos = (sum((q[i] for q in parts), []) for i in range(3))
+        return dict(background_color="transparent", background_image=", ".join(imgs), background_repeat="no-repeat",
+                    background_size=", ".join(s.replace("{h}", f"{height}px") for s in size),
+                    background_position=", ".join(pos), background_clip="border-box", background_origin="border-box")
+
+    def image(button, state, maximized):
+        name = f"max-btn-{'restore' if button == 'maximize' else button}" if maximized else f"btn-{button}"
+        return a(f"inactive-{name}-normal" if state == "inactive" else f"{name}-{'prelight' if state == 'hover' else state}")
+
+    def bar(state, kind):
+        """The caption: XP stretches its middle, widened here so that scaling it stays sharp, and
+        tiles a maximized one's (GTK centres the tiles: up to 6 levels off)."""
+        left, mid, right = (Image.open(assets / f"{state}{kind}title-{n}.png").convert("RGBA") for n in ("left", "tile", "right"))
+        if not kind:
+            mid = mid.resize((mid.width * 400, mid.height), Image.NEAREST)
+        img = Image.new("RGBA", (left.width + mid.width + right.width, left.height))
+        for part, x in ((left, 0), (mid, left.width), (right, left.width + mid.width)):
+            img.paste(part, (x, 0))
+        save(csd.widened(img), assets, f"{state}csd-{kind}title")
+        return csd.caption_image(a(f"{state}csd-{kind}title"), left.width, right.width, img.height,
+                                 "repeat" if kind else "stretch")
+
+    def framed(state):
+        """A small window with the frame's middle colours on every side (the sides' vary by a few levels)."""
+        f, size = gen_assets.SIDE, 40
+        img = Image.new("RGBA", (size, size))
+        part = lambda n: Image.open(assets / f"{state}{n}.png").convert("RGBA")  # noqa: E731
+        left, right, mid = part("frame-left"), part("frame-right"), part("frame-bottom")
+        bl, br = part("frame-bottom-left"), part("frame-bottom-right")
+        for i in range(f):
+            img.paste(left.getpixel((i, left.height // 2)), (i, 0, i + 1, size))
+            img.paste(right.getpixel((i, right.height // 2)), (size - f + i, 0, size - f + i + 1, size))
+        for y in range(f):
+            img.paste(mid.getpixel((mid.width // 2, y)), (f, size - f + y, size - f, size - f + y + 1))
+        img.paste(bl.crop((0, bl.height - f, f, bl.height)), (0, size - f))
+        img.paste(br.crop((br.width - f, br.height - f, br.width, br.height)), (size - f, size - f))
+        cap = th.draw("window", "caption", 1 if not state else 2, (size, TITLE_H)).convert("RGBA").crop((0, 0, size, f))
+        for y in range(f):
+            img.paste(cap.getpixel((size // 2, y)), (0, y, size, y + 1))
+        return img
+
+    states = ("", "inactive-")
+    return csd.rules(
+        BOOST, frame=gen_assets.SIDE, radius=NOTCH_R,
+        caption=[bar(s, "") for s in states],
+        deco=[painted(caption(s, "", assets), bottom_frame(s, assets),
+                      side_frame(assets / f"{s}frame-left.png", False),
+                      side_frame(assets / f"{s}frame-right.png", True), height=TITLE_H) for s in states],
+        rings=[csd.ring(framed(s), gen_assets.SIDE) for s in states],
+        top_rings=[csd.ring(framed(s), gen_assets.SIDE, top=True) for s in states],
+        maxbar=[bar(s, "max-") for s in states], title_gap=-4,
+        # the close button 5px from the frame's right edge, 2px from the screen's when maximised
+        bars=((TITLE_H, gen_assets.BTN_Y, 5 - gen_assets.SIDE), (MAX_TITLE_H, gen_assets.MAX_BTN_Y, 2)),
+        button=(BTN_W, BTN_W), gaps={"maximize": 2, "close": 2}, image=image,
+        title=dict(color=th.sys("CaptionText"),
+                   text_shadow=f"1px 1px {msstyles.hexc(th.color('window', key='TextShadowColor'))}",
+                   font_family='"Trebuchet MS", "DejaVu Sans", sans-serif', font_weight="bold", font_size="10pt"),
+        title_inactive=dict(color=th.sys("InactiveCaptionText"), text_shadow="none"))
 
 
 if __name__ == "__main__":

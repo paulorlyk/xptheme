@@ -44,9 +44,8 @@ def label_rules(th, assets):
     # dialog otherwise keeps the base theme's colour
     wins = [f"{w}.background{BOOST}" for w in ("window", "dialog", "messagedialog")]
     # bars the base theme paints in its window colour: a search bar, a location bar, an inline
-    # toolbar (under a list), a message dialog's title bar
-    bars = [f"searchbar{BOOST} > revealer > box", f".location-bar{BOOST}", f".inline-toolbar{BOOST}",
-            f"messagedialog{BOOST} .titlebar{BOOST}"]
+    # toolbar (under a list)
+    bars = [f"searchbar{BOOST} > revealer > box", f".location-bar{BOOST}", f".inline-toolbar{BOOST}"]
     lb = f"label{BOOST}"
     return [rule(sels(wins, ("", ":backdrop")), color=TEXT, background_color=th.sys("Btnface")),
             rule(sels(bars, ("", ":backdrop")), background_color=th.sys("Btnface"), background_image="none"),

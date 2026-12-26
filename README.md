@@ -53,7 +53,35 @@ Cinnamon's window manager (Muffin) draws no icon in a title bar and always centr
 cp -r classic-caption/classic-caption@paulorlyk ~/.local/share/cinnamon/extensions/
 ```
 
-Tested with Cinnamon 6.6 and 6.8, on X11 and in the Wayland session. On Wayland it changes only X11 apps (through Xwayland), whose title bars Cinnamon draws; native Wayland apps draw their own title bars and keep them. Enable it in *System Settings → Extensions*. With the XP themes, set the button layout to `'menu:minimize,maximize,close'`: Muffin's window-menu button then lies, invisible, under the icon, so clicking the icon opens the window menu, as on XP (other themes draw that button, and the icon follows it). Dialogs get no icon, as on XP. Disabling the extension brings back Muffin's centred title.
+Tested with Cinnamon 6.6 and 6.8, on X11 and in the Wayland session. On Wayland it changes only X11 apps (through Xwayland), whose title bars Cinnamon draws (see [Wayland](#wayland)). Enable it in *System Settings → Extensions*. With the XP themes, set the button layout to `'menu:minimize,maximize,close'`: Muffin's window-menu button then lies, invisible, under the icon, so clicking the icon opens the window menu, as on XP (other themes draw that button, and the icon follows it). Dialogs get no icon, as on XP. Disabling the extension brings back Muffin's centred title.
+
+Apps with their own header bar (gedit) draw their icon themselves, only if the layout also has `icon`, which Muffin ignores:
+
+```sh
+gsettings set org.cinnamon.desktop.wm.preferences button-layout 'icon,menu:minimize,maximize,close'
+```
+
+### Wayland
+
+On Wayland, Cinnamon frames only X11 apps; native apps draw their own title bars. The themes give GTK 3 apps the same XP caption and frame there. The app's icon, and the title at the left next to it, need `menu` in GNOME's button layout (Cinnamon's own setting doesn't reach these apps); without it, and in dialogs, the title is centred:
+
+```sh
+gsettings set org.gnome.desktop.wm.preferences button-layout 'menu:minimize,maximize,close'
+```
+
+Native apps also take their fonts from GNOME's settings, not Cinnamon's, so their text can differ from X11 apps'. To copy Cinnamon's (again after changing them there):
+
+```sh
+for k in gtk-theme icon-theme font-name text-scaling-factor cursor-theme cursor-size; do
+  gsettings set org.gnome.desktop.interface $k "$(gsettings get org.cinnamon.desktop.interface $k)"
+done
+x=org.cinnamon.settings-daemon.plugins.xsettings
+gsettings set org.gnome.desktop.interface font-antialiasing "$(gsettings get $x antialiasing)"
+gsettings set org.gnome.desktop.interface font-hinting "$(gsettings get $x hinting)"
+gsettings set org.gnome.desktop.interface font-rgba-order "$(gsettings get $x rgba-order)"
+```
+
+Apps with their own header bar (Firefox's tabs, gedit) look as they do on X11, without XP's frame; only their dialogs have it. GTK 4, Qt and Electron apps draw their own look. An app that can also run on X11 gets Cinnamon's title bar that way: start a GTK app with `GDK_BACKEND=x11`, a Qt app with `QT_QPA_PLATFORM=xcb`.
 
 ### Mouse pointers
 
@@ -106,6 +134,7 @@ cd xp-luna-for-mint        # or xp-classic-for-mint
 test/widgets.sh            # GTK widgets
 test/screenshot.sh         # window borders in real Muffin
 test/hidpi.sh              # window borders at 1×, 2× and 3×
+test/wayland.sh            # the title bars GTK apps draw themselves on Wayland
 test/cinnamon.sh           # the panel and its popups in real Cinnamon, at 1× and 2×; STATES="..." for some, JOBS=N shots at once
 ```
 
@@ -116,7 +145,7 @@ xp-pointers-for-mint/test/pointers.sh                          # every pointer o
 xp-pointers-for-mint/build/venv/bin/python -I xp-pointers-for-mint/test/shots.py SCREENSHOT...   # the shadow against your own unscaled real-XP screenshots
 ```
 
-They need (Debian/Mint): `xvfb imagemagick x11-utils xdotool wmctrl xsettingsd muffin cinnamon cinnamon-settings-daemon libglib2.0-bin python3-gi python3-gi-cairo gir1.2-gtk-3.0`. The sound and calendar states of `test/cinnamon.sh` also need `pulseaudio pulseaudio-utils evolution-data-server gir1.2-ecal-2.0 gir1.2-edataserver-1.2 gir1.2-ical-3.0`: they run a fake sound server, a fake media player and a local calendar, nothing of yours. Classic's tests also run with `test/synthetic.theme`, its fake scheme, so they work without XP's file.
+They need (Debian/Mint): `xvfb xwayland imagemagick x11-utils xdotool wmctrl xsettingsd muffin cinnamon cinnamon-settings-daemon libglib2.0-bin python3-gi python3-gi-cairo gir1.2-gtk-3.0`. The sound and calendar states of `test/cinnamon.sh` also need `pulseaudio pulseaudio-utils evolution-data-server gir1.2-ecal-2.0 gir1.2-edataserver-1.2 gir1.2-ical-3.0`: they run a fake sound server, a fake media player and a local calendar, nothing of yours. Classic's tests also run with `test/synthetic.theme`, its fake scheme, so they work without XP's file.
 
 How the themes differ from XP is in `DIFFERENCES.md`, what is still to do in `TODO.md`. `shared/` holds the code both themes use.
 

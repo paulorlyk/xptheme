@@ -2,7 +2,8 @@
 # Cinnamon as a nested Wayland compositor (in an Xvfb window) with a theme and the Classic Caption
 # extension: one X11 window through Xwayland (Muffin frames it: the extension draws its caption)
 # and one native Wayland GTK window (it draws its own client-side title bar: left alone).
-# wayland.png, then disabled.png (switched off: Muffin's own title); with SCALE=2 the output is scaled (logical layout, scale-monitor-framebuffer), so
+# wayland.png, restored.png (the X11 window minimized and back: Xwayland gives it a new picture), then
+# disabled.png (switched off: Muffin's own title); the first two with the windows' places (.json); with SCALE=2 the output is scaled (logical layout, scale-monitor-framebuffer), so
 # Xwayland's protocol pixels differ from the stage's.
 # XSCALE=2 also serves Gdk/WindowScalingFactor on Xwayland (as Cinnamon's settings daemon does on a HiDPI
 # screen): X apps, and Muffin's frames, draw at 2x in X pixels, which the stage shows at 1:1.
@@ -13,7 +14,7 @@ THEME_DIR=$(realpath "$1") OUT=$(realpath -m "$2"); NAME=$(basename "$THEME_DIR"
 HERE=$(dirname "$(realpath "$0")"); EXT=$(realpath "$HERE/../classic-caption@paulorlyk")
 export SCALE=${SCALE:-1} XSCALE=${XSCALE:-1} THEME_DIR GTK_LAYOUT=${GTK_LAYOUT:-}
 W=$((800 * SCALE)) H=$((600 * SCALE))   # Muffin's dummy monitor needs at least 640x480
-mkdir -p "$OUT"
+mkdir -p "$OUT"; rm -f "$OUT"/{wayland,restored,disabled}.{png,json}
 HOMEDIR=$(mktemp -d)
 mkdir -p "$HOMEDIR/.local/share/themes" "$HOMEDIR/.local/share/cinnamon/extensions" "$HOMEDIR/.config/gtk-3.0" "$HOMEDIR/run"
 chmod 700 "$HOMEDIR/run"
@@ -81,7 +82,16 @@ wait_js 'let M = imports.ui.main; M.runState == M.RunState.RUNNING && global.get
 sleep 1
 eval_js 'JSON.stringify(global.get_window_actors().map(a => { let w = a.meta_window, f = w.get_frame_rect(); return [w.get_title(), w.get_client_type(), w.get_frame_type(), [f.x, f.y, f.width, f.height], a.get_children().map(c => c.constructor.name + (c.visible ? "" : "(hidden)"))]; }))' >&2
 [ -z "${EVAL:-}" ] || eval_js "$EVAL" >&2
-import -window root "$OUT/wayland.png"
+shoot() {
+  eval_js 'JSON.stringify(global.get_window_actors().map(a => { let w = a.meta_window, f = w.get_frame_rect(); return { title: w.get_title(), frame: [f.x, f.y, f.width, f.height], focused: w.appears_focused }; }))' \
+    | python3 -c 'import ast, sys; print(ast.literal_eval(sys.stdin.read().replace("(true,", "(True,"))[1][1:-1].replace("\\\"", "\""))' > "$OUT/$1.json"
+  import -window root "$OUT/$1.png"
+}
+shoot wayland
+X11='global.get_window_actors().map(a => a.meta_window).find(w => /X11/.test(w.get_title()))'
+eval_js "$X11.minimize()" >/dev/null; sleep 1
+eval_js "$X11.unminimize(global.get_current_time())" >/dev/null; sleep 1
+shoot restored
 # switched off: Muffin's own title, to compare with
 gsettings set org.cinnamon enabled-extensions "[]"
 wait_js '!imports.ui.extensionSystem.runningExtensions.includes("classic-caption@paulorlyk")' "the extension to stop"
@@ -90,4 +100,5 @@ import -window root "$OUT/disabled.png"
 SESSION
 dbus-run-session -- bash "$HOMEDIR/session.sh" 2>&1 >/dev/null | grep -v -iE 'dbus-daemon|portal|xapp|gvfs|fuse|pw.conf|spi|realtime|^\s*$|glycin|DPMS' >&2 || true
 grep -iE "classic-caption|JS ERROR|Gjs-CRITICAL|Cjs-CRITICAL" "$HOMEDIR/cinnamon.log" | head -20 >&2 || true
-echo "screenshot in $OUT"
+[ -s "$OUT/disabled.png" ] || { echo "wayland-shot: the session failed" >&2; exit 1; }
+echo "screenshots in $OUT"

@@ -25,6 +25,9 @@ Layout (Muffin, src/ui/theme.c):
     the boxes 2px wider than the buttons; each bitmap sits where XP puts it in its box.
 
 Maximized windows have no frame (XP pushes it off-screen).
+
+Muffin frames only X11 windows. On Wayland, GTK 3 apps with GTK's own title bar get the same frame
+from client_side().
 """
 import sys
 from pathlib import Path
@@ -32,7 +35,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # python -I omits the script dir
 import classic  # noqa: E402
 import scheme  # noqa: E402
-from classiccss import rule, scaled, write  # noqa: E402
+from classiccss import BOOST, rule, save, scaled, write  # noqa: E402
+import csd  # noqa: E402  (../shared/tools, put on the path by classiccss)
 import muffin  # noqa: E402  (../shared/tools, put on the path by classiccss)
 from PIL import Image  # noqa: E402
 
@@ -196,7 +200,56 @@ def css(sch, assets):
                     font_family=f'"{font.face}", sans-serif', font_weight=weight,
                     font_size=f"{abs(font.height)}px", font_style="italic" if font.italic else "normal"))
     out.append(rule(f"{BAR}:backdrop label.title, {BAR} label.title:backdrop", color=sch.hex("InactiveTitleText")))
-    return out
+    return out + client_side(sch, assets, dict(font_family=f'"{font.face}", sans-serif', font_weight=weight,
+                                               font_size=f"{abs(font.height)}px",
+                                               font_style="italic" if font.italic else "normal"))
+
+
+def client_side(sch, assets, font):
+    """The same frame on GTK windows with GTK's own title bar (shared/tools/csd.py)."""
+    g = classic.frame_geometry(sch, True)
+    f, ch, size = g["frame"], g["caption"], g["button"]
+    for glyph in ("close", "minimize", "maximize", "restore"):
+        for state in ("normal", "pressed"):
+            save(classic.caption_button(sch, glyph, state == "pressed", size).convert("RGBA"), assets, f"csd-{glyph}-{state}")
+
+    def rings(active):
+        return classic.RAISED + [classic.ring("ActiveBorder" if active else "InactiveBorder")] * (f - 3) \
+            + [classic.ring("ButtonFace")]
+
+    def deco(active):
+        """Lines around the edge, not nested rectangles: a filled one would show through a
+        transparent window."""
+        imgs, sizes, pos = (v[:3] for v in frame_layers(sch, f, ch, active))      # the caption's
+        line = (solid(sch.hex("ButtonFace")), f"calc(100% - {2 * f}px) 1px", f"{f}px {f + ch}px")
+        return classic.edge_css(sch, classic.sided(rings(active)), extra=[*zip(imgs, sizes, pos), line])
+
+    def caption(active, maximized=False):
+        """The caption with the frame's top: the gradient between solid ends, under the icon and the buttons."""
+        edge, middle = 0 if maximized else f, 1024
+        left = classic.caption_span(sch, edge, 0)[0]
+        slots = classic.CAPTION_BUTTONS * sch.need_metrics("the caption").caption_width
+        w, h = left + middle + slots + edge, edge + ch + 1
+        img = classic.window(sch, w, h + 40, active, maximized=maximized).convert("RGBA").crop((0, 0, w, h))
+        end = sch.color("GradientActiveTitle" if active else "GradientInactiveTitle")
+        img.paste((*end, 255), (left + middle, edge, left + middle + slots, edge + ch))      # no buttons
+        name = f"csd-{'max-' if maximized else ''}title{'' if active else '-inactive'}"
+        save(csd.widened(img), assets, name)
+        return csd.caption_image(scaled(name), left, slots + edge, h)
+
+    def image(button, state, maximized):
+        glyph = "restore" if maximized and button == "maximize" else button
+        return scaled(f"csd-{glyph}-{'pressed' if state == 'pressed' else 'normal'}")
+
+    # the buttons 2px from the caption's top and right; the caption's ButtonFace line below it
+    windows = [classic.window(sch, 80, 80, active).convert("RGBA") for active in (True, False)]
+    return csd.rules(BOOST, frame=f, caption=(caption(True), caption(False)), deco=(deco(True), deco(False)),
+                     maxbar=(caption(True, True), caption(False, True)),
+                     title_gap=-7,
+                     rings=[csd.ring(w, f) for w in windows], top_rings=[csd.ring(w, f, top=True) for w in windows],
+                     bars=((f + ch + 1, f + 2, 2), (ch + 1, 2, 2)), button=size, gaps={"close": 2}, image=image,
+                     title=dict(color=sch.hex("TitleText"), text_shadow="none", **font),
+                     title_inactive=dict(color=sch.hex("InactiveTitleText"), text_shadow="none"))
 
 
 if __name__ == "__main__":
