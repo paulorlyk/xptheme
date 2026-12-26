@@ -120,6 +120,7 @@ function styles(backdrop, topClass) {
         title: make(bar, Gtk.Label.$gtype, 'label', ['title', OWN]),
         button: make(bar, Gtk.Button.$gtype, 'button', ['titlebutton']),
         icon: make(bar, Gtk.Image.$gtype, 'image', ['titlebar-icon']),
+        metrics: new Map(),
     };
     styleCache.set(key, s);
     return s;
@@ -157,23 +158,36 @@ function buttonLayout() {
     return { left: parse(sides[0]), right: sides.length > 1 ? parse(sides[1]) : [] };
 }
 
+// What geometry() and update() read from the styles and the settings, kept with the styles until
+// refreshAll: too slow to read at every step of a resize.
+function metrics(s, titleScale) {
+    let m = s.metrics.get(titleScale);
+    if (!m) {
+        let bb = paddingBorder(s.button, titleScale), st = s.button.get_state(), ist = s.icon.get_state();
+        m = {
+            fb: paddingBorder(s.frame, titleScale), tb: paddingBorder(s.bar, titleScale), bm: margin(s.button, titleScale),
+            bw: Math.max(ICON, s.button.get_property('min-width', st)) + bb.l + bb.r,
+            bh: Math.max(ICON, s.button.get_property('min-height', st)) + bb.t + bb.b,
+            declared: s.icon.get_property('min-width', ist) >= ICON && s.icon.get_property('min-height', ist) >= ICON,
+            iconMargin: margin(s.icon, 1), titleMargin: margin(s.title, 1), lay: buttonLayout(),
+        };
+        s.metrics.set(titleScale, m);
+    }
+    return m;
+}
+
 // meta_frame_layout_calc_geometry: the icon's and title's room, in logical pixels from the
 // visible frame's top left. Places are 1x's (the themes put their @2/@3 bitmaps where 1x puts
 // them), but which buttons fit is decided as Muffin decides it, in device pixels at the window
 // scale k, where the decoration's padding and border stay unscaled (shared/tools/muffin.py): at
 // 2x/3x the content is a few pixels wider than 1x's, and a window just wide enough for its
 // buttons keeps one that 1x would drop (the icon was drawn over it).
-function geometry(win, s, titleScale, width, top, declared, k) {
-    let fb = paddingBorder(s.frame, titleScale), tb = paddingBorder(s.bar, titleScale);
-    let bb = paddingBorder(s.button, titleScale), bm = margin(s.button, titleScale);
-    let st = s.button.get_state();
-    let bw = Math.max(ICON, s.button.get_property('min-width', st)) + bb.l + bb.r;
-    let bh = Math.max(ICON, s.button.get_property('min-height', st)) + bb.t + bb.b;
+function geometry(win, m, width, top, k) {
+    let { fb, tb, bm, bw, bh, declared, lay } = m;
     let cb = { l: fb.l + tb.l, r: fb.r + tb.r, t: fb.t + tb.t, b: fb.b + tb.b };
     let contentH = top - cb.t - cb.b;
 
     let allowed = { menu: true, minimize: win.can_minimize(), maximize: win.can_maximize(), close: win.can_close() };
-    let lay = buttonLayout();
     let left = lay.left.filter(b => allowed[b.name]).map(b => ({ ...b }));
     let right = lay.right.filter(b => allowed[b.name]).map(b => ({ ...b }));
     // "be sure buttons fit": drop spacers, then minimize, maximize, close, menu
@@ -337,12 +351,11 @@ class Caption {
         let xscale = xwaylandScale(this, client.width);
         let stage = scale / xscale;
         let width = Math.trunc(frame.width / stage), height = Math.trunc(top / stage);
-        let st = s.icon.get_state();
-        let declared = s.icon.get_property('min-width', st) >= ICON && s.icon.get_property('min-height', st) >= ICON;
-        let g = geometry(win, s, titleScale, width, height, declared, scale);
+        let m = metrics(s, titleScale);
+        let g = geometry(win, m, width, height, scale);
         // the theme's places, or ones from its caption (see the top)
-        let im = declared ? margin(s.icon, 1) : { l: g.leftFree ? g.buttonMarginR : SPACING, t: 0, b: 0 };
-        let tm = declared ? margin(s.title, 1) : { l: SPACING, r: SPACING };
+        let im = m.declared ? m.iconMargin : { l: g.leftFree ? g.buttonMarginR : SPACING, t: 0, b: 0 };
+        let tm = m.declared ? m.titleMargin : { l: SPACING, r: SPACING };
         // XP draws the icon on windows with a system menu, not on dialogs or tool windows
         let hasIcon = type === Meta.FrameType.NORMAL;
         let iconX = (g.leftFree ? g.contentLeft : g.leftEnd) + im.l;
@@ -354,7 +367,7 @@ class Caption {
         };
         this.box.set_position(frame.x - buf.x, frame.y - buf.y);
         this.box.set_size(frame.width, top);
-        this.area.set_size(frame.width, top);
+        this._updateTitle(frame.width, top);
         if (this.waiting)
             this.box.hide();
         else
@@ -379,6 +392,22 @@ class Caption {
             else
                 icon.hide();
         }
+    }
+
+    // The title's picture is only as wide as the text, and redrawn only when the text, its style
+    // or its place changes, or while it is cut short: not at every step of a resize.
+    _updateTitle(width, top) {
+        let st = this.state, title = this.win.get_title() || '';
+        let room = st.textRight - st.textX;
+        let key = [title, st.textX, st.iconY, top, st.scale, st.stage, st.titleScale].join('|');
+        if (key === this.titleKey && st.s === this.titleStyle && !this.titleCut && this.titleWidth <= room)
+            return;
+        this.titleKey = key;
+        this.titleStyle = st.s;
+        this.titleWidth = title ? titleLayout(st, title).get_pixel_extents()[1].width : 0;
+        this.titleCut = this.titleWidth > room;
+        let end = st.textX + Math.min(this.titleWidth, Math.max(room, 0)) + SPACING;   // SPACING: for a shadow or overhang
+        this.area.set_size(Math.min(width, Math.ceil(end * st.stage)), top);
         this.area.queue_repaint();
     }
 
@@ -387,20 +416,7 @@ class Caption {
         let st = this.state;
         let title = this.win.get_title();
         if (st && title) {
-            // meta_ui_frame_ensure_layout: a widget's layout, ellipsized, the theme's font merged
-            // with Cinnamon's titlebar-font, scaled as meta_frame_layout_apply_scale does
-            let layout = layoutWidget().create_pango_layout(title);
-            layout.set_ellipsize(Pango.EllipsizeMode.END);
-            layout.set_auto_dir(false);
-            layout.set_single_paragraph_mode(true);
-            let font = st.s.title.get_property('font', st.s.title.get_state()).copy();
-            if (!wmPrefs.get_boolean('titlebar-uses-system-font')) {
-                let override = Pango.FontDescription.from_string(wmPrefs.get_string('titlebar-font'));
-                font.merge(override, true);
-            }
-            font.set_size(Math.max(Math.trunc(font.get_size() * st.titleScale / st.scale), 1));
-            layout.set_font_description(font);
-            layout.set_width(-1);
+            let layout = titleLayout(st, title);
             let [, logical] = layout.get_pixel_extents();
             let room = st.textRight - st.textX;
             if (room > 0) {
@@ -446,6 +462,24 @@ class Caption {
         }
         overlays.delete(this.win);
     }
+}
+
+function titleLayout(st, title) {
+    // meta_ui_frame_ensure_layout: a widget's layout, ellipsized, the theme's font merged
+    // with Cinnamon's titlebar-font, scaled as meta_frame_layout_apply_scale does
+    let layout = layoutWidget().create_pango_layout(title);
+    layout.set_ellipsize(Pango.EllipsizeMode.END);
+    layout.set_auto_dir(false);
+    layout.set_single_paragraph_mode(true);
+    let font = st.s.title.get_property('font', st.s.title.get_state()).copy();
+    if (!wmPrefs.get_boolean('titlebar-uses-system-font')) {
+        let override = Pango.FontDescription.from_string(wmPrefs.get_string('titlebar-font'));
+        font.merge(override, true);
+    }
+    font.set_size(Math.max(Math.trunc(font.get_size() * st.titleScale / st.scale), 1));
+    layout.set_font_description(font);
+    layout.set_width(-1);
+    return layout;
 }
 
 let _layoutWidget = null;

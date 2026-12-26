@@ -19,7 +19,7 @@ from lunacss import BOOST, ms_layers, rule, run, sels  # noqa: E402
 def header_rules(th, assets):
     """Tree view column headers: XP's list view header, Header.HeaderItem (SizingType
     tile). GTK 3 gives these buttons no style class, so tools/gen_widgets.py's push
-    button rule matches them too; this one out-ranks it (more :not(.luna-N) filters)
+    button rule matches them too; this one out-ranks it (more BOOST filters)
     and sets everything that rule does. 18px tall like the bitmap: the bottom 3 rows
     are its shadow. XP draws the items over the header's background (Header, a tiled
     strip), which shows through their transparent corners; GTK doesn't paint the

@@ -151,7 +151,14 @@ for t in ("untitled - Paint", "Dialog", "Narrow 80", "Narrow 48", "Untitled - No
     out[t] = {"ink": [ink.x, ink.y, ink.width, ink.height], "logical": [log.x, log.y, log.width, log.height]}
 json.dump(out, open(sys.argv[1], "w"))
 PY
-sleep 0.5
+# made too narrow for its title and wide again: the whole title is back
+paint_width() {
+  eval_js "(() => { let w = global.get_window_actors().map(a => a.meta_window).find(w => w.get_title() == 'untitled - Paint');
+    let f = w.get_frame_rect(); w.move_resize_frame(true, f.x, f.y, f.width + $1, f.height); return true; })()" >/dev/null
+  sleep 0.5
+}
+paint_width $((-84 * S)); import -window root "$OUT/narrowed.png"
+paint_width $((84 * S))
 dump windows.json
 import -window root "$OUT/windows.png"
 [ -z "${EVAL:-}" ] || eval_js "$EVAL" >&2   # EVAL='js': print a Cinnamon Eval result (debugging)

@@ -18,26 +18,24 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # python -I omits the script dir
 import classic  # noqa: E402
-from classiccss import BOOST, rule, run, save, scaled, sels  # noqa: E402
+from classiccss import BOOST, rule, run, save, scaled  # noqa: E402
 from gtknodes import push_buttons  # noqa: E402
 
 SEL = push_buttons(BOOST)
 PAD = (3, 8)   # the label's inset: 23px tall, 73px wide at the minimum size, as Luna's
 
 
-# The states, in cascade order (later ones win): each state's pseudo-classes.
+# The states, in cascade order. Every selector names one state, so all rank the same and the last
+# that applies wins: toggled on and pressed over focus and default (clicking a button also focuses
+# it), pressed over toggled on.
 DEFAULT = (":focus", ".default", ".suggested-action")
-# Toggled on and pressed win over focus and default (clicking a button also focuses it), pressed
-# over toggled on.
-_ANY = ("", ":hover", ":focus", ":hover:focus", ".default", ":focus.default", ".suggested-action",
-        ":focus.suggested-action")
-CHECKED = tuple(f"{r}:checked" for r in _ANY)
-PRESSED = tuple(f"{r}{p}" for r in _ANY for p in (":active", ":checked:active"))
+CHECKED = (":checked",)
+PRESSED = (":active",)
 DISABLED = (":disabled",)
 
 
 def each(pseudos, pre="", post=""):
-    return ", ".join(f"{pre}{s.strip()}{post}{p}" for s in SEL.split(",") for p in pseudos)
+    return ", ".join(f"{pre}{SEL}{post}{p}" for p in pseudos)
 
 
 def button_rules(sch, assets):
@@ -64,7 +62,7 @@ def button_rules(sch, assets):
     css.append(rule(each(DISABLED), color=sch.hex("ButtonShadow"),
                     text_shadow=f"1px 1px {sch.hex('ButtonHilight')}", _gtk_icon_effect="dim",
                     box_shadow=classic.shadows(sch, classic.BUTTON["disabled"])))
-    css.append(rule(sels([f"{s.strip()}:disabled label" for s in SEL.split(",")], ("",)),
+    css.append(rule(f"{SEL}:disabled label",
                     text_shadow=f"1px 1px {sch.hex('ButtonHilight')}"))
     return css
 

@@ -11,7 +11,7 @@ sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "shared/tools"))   
 import scheme  # noqa: E402
 from gtkcss import boost, rule, save, scaled, sels, sides, stripes, write  # noqa: E402,F401  (re-exported)
 
-# Always-true :not(.classic-N) filters that out-rank base themes' long selectors (gtkcss.boost).
+# An always-true filter that out-ranks base themes' long selectors (gtkcss.boost).
 BOOST = boost("classic")
 
 

@@ -71,5 +71,4 @@ def buttonbox_rules(push_sel, boost, side_pad):
     the baseline of its natural height, which now is the row's."""
     mx, my = (GTK_CHILD_MIN[0] - BUTTON_WIDTH) // 2, (GTK_CHILD_MIN[1] - BUTTON_HEIGHT) // 2
     inner = side_pad - GTK_CHILD_PAD
-    buttons = ", ".join(f"buttonbox{boost} > {s.strip()}" for s in push_sel.split(","))
-    return [rule(buttons, margin=f"{my}px {mx}px", padding_left=f"{inner}px", padding_right=f"{inner}px")]
+    return [rule(f"buttonbox{boost} > {push_sel}", margin=f"{my}px {mx}px", padding_left=f"{inner}px", padding_right=f"{inner}px")]

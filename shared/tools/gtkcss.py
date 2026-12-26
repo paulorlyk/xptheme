@@ -12,11 +12,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))   # python -I omits the
 import ninegrid  # noqa: E402
 
 
-def boost(prefix, n=6):
-    """Always-true :not(.<prefix>-N) filters. GTK 3 has no !important and base themes use long
-    selectors (e.g. Adwaita's check:not(:indeterminate):not(:checked):active:not(:backdrop)),
-    so these add specificity until the theme's rules win whatever the base."""
-    return "".join(f":not(.{prefix}-{i})" for i in range(n))
+def boost(prefix):
+    """An always-true :not(#<prefix>) filter. GTK 3 has no !important and base themes use long
+    selectors (e.g. Adwaita's check:not(:indeterminate):not(:checked):active:not(:backdrop)):
+    an id out-ranks any number of classes and states, so the theme's rules win whatever the base.
+    One filter, as GTK takes measurably longer to load a theme with several per selector."""
+    return f":not(#{prefix})"
 
 
 def scaled(name):

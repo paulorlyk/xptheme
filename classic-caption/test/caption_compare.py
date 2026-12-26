@@ -165,6 +165,9 @@ def check(name, shot, plain, win, plain_win, titles, k):
         end = max(x for x, _ in ink) // k + 1
         report(end >= bound - 12, f"{name}: long title fills its room",
                f"ink ends at x {end}, the room at {bound}")
+    else:
+        got_w, want_w = max(x for x, _ in ink) + 1 - got_x, (t["ink"][2] + shadow) * k
+        report(abs(got_w - want_w) <= 2 * k, f"{name}: whole title", f"ink {got_w} px wide; expected {want_w}")
 
 
 def load(n):
