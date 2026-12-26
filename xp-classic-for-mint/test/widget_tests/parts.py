@@ -189,6 +189,8 @@ def infobars(env):
         bar = Gtk.InfoBar(message_type=kind)
         label = Gtk.Label(label="Message")
         bar.get_content_area().add(label)
+        link = Gtk.LinkButton(uri="https://example.com/", label="")
+        bar.get_content_area().add(link)
         name = kind.value_nick
         path, w, h = measure(env, bar, f"infobar-{name}", (160, -1))
         got = pixels(path)
@@ -196,6 +198,9 @@ def infobars(env):
         colours = {got(x, y) for x in range(AT, AT + w) for y in range(AT, AT + h - 1)}
         ok = (got(fx, fy) == sch.color(fill) and got(AT + w // 2, AT + h - 1) == sch.color("ButtonShadow")
               and (sch.color(text) in colours or fill == text))
+        c = link.get_child().get_style_context().get_color(link.get_child().get_state_flags())
+        linked = tuple(round(v * 255) for v in (c.red, c.green, c.blue))
+        out.append(report(linked == sch.color(text), f"info bar {name:8s} link button's text {linked} (want {text} {sch.color(text)})"))
         out.append(report(ok, f"info bar {name:8s} fill {got(fx, fy)} (want {fill} {sch.color(fill)}), "
                               f"text {text} {'present' if sch.color(text) in colours else 'missing'}, "
                               f"bottom line {got(AT + w // 2, AT + h - 1)} (want ButtonShadow)"))
@@ -394,6 +399,23 @@ def run(env):
         err = crop_diff(path, ref(env, f"ref-{name}", 13, 13, "edge", "SUNKEN", face), box[0], box[1])
         out.append(report(err == 0 and box[2] - box[0] == 12, f"{name:22s} 13x13 SUNKEN on {face}: max error {err}"))
 
+    # their marks, and radio buttons: gen_checks' pictures, placed by the outer ring's ButtonShadow
+    for kind, values in (("check", ("checked", "mixed")), ("radio", ("off", "checked"))):
+        for value in values:
+            for state, flags in (("normal", N), ("pressed", Gtk.StateFlags.ACTIVE), ("disabled", D)):
+                if kind == "check":
+                    b = Gtk.CheckButton(active=value == "checked", inconsistent=value == "mixed")
+                else:   # a radio button alone in its group is always selected
+                    partner = Gtk.RadioButton()
+                    b = Gtk.RadioButton.new_from_widget(partner)
+                    b.set_active(value == "checked")
+                name = f"{kind}-{value}-{state}"
+                path, w, h = measure(env, b, name, None, flags | b.get_state_flags())
+                box = colour_box(path, sch.color("ButtonShadow"), (AT, AT, AT + w, AT + h))
+                err = crop_diff(path, ref(env, f"ref-{name}", 13, 13, "indicator", "checkbox" if kind == "check" else kind,
+                                          value, state), *box[:2]) if box else -1
+                out.append(report(err == 0, f"{name:22s} 13x13: max error {err}"))
+
     # scroll bar: the scheme's width; the arrow buttons are classic.glyph_button
     m = sch.metrics
     adj = Gtk.Adjustment(value=0, lower=0, upper=100, page_size=20)
@@ -482,13 +504,20 @@ def run(env):
         err = crop_diff(path, ref(env, f"ref-{name}", 16, bh, "glyph", "down", 7, state, "-"), AT + w - 2 - 16, AT + 2)
         out.append(report(err == 0, f"{name:22s} arrow button 16x{bh}: max error {err}"))
 
-    # an editable one (a real XP's Run dialog): 21px too, whatever the font, with the same button
-    cb = Gtk.ComboBoxText.new_with_entry()
-    cb.append_text("regedit")
-    path, w, h = measure(env, cb, "combo-entry", (120, -1))
-    out.append(report(h == 21, f"{'combo-entry':22s} height {h} (21)"))
-    err = crop_diff(path, env.refs / "ref-combo.png", AT + w - 2 - 16, AT + 2)
-    out.append(report(err == 0, f"{'combo-entry':22s} arrow button 16x{h - 4}: max error {err}"))
+    # an editable one (a real XP's Run dialog): 21px too, whatever the font, with the same button in
+    # the same unbroken field
+    for name, state, face in (("combo-entry", "normal", "Window"), ("combo-entry-disabled", "disabled", "ButtonFace")):
+        cb = Gtk.ComboBoxText.new_with_entry()
+        cb.append_text("regedit")   # (an empty list greys the button)
+        cb.set_sensitive(state != "disabled")
+        path, w, h = measure(env, cb, name, (120, -1))
+        out.append(report(h == 21, f"{name:22s} height {h} (21)"))
+        err = crop_diff(path, ref(env, f"ref-{name}", 16, h - 4, "glyph", "down", 7, state, "-"), AT + w - 2 - 16, AT + 2)
+        out.append(report(err == 0, f"{name:22s} arrow button 16x{h - 4}: max error {err}"))
+        button = Gdk.Rectangle()
+        button.x, button.y, button.width, button.height = AT + w - 2 - 16, AT + 2, 16, h - 4
+        err = gtktest.region(path, ref(env, f"ref-{name}-field", w, h, "edge", "SUNKEN", face), cb.get_allocation(), button)
+        out.append(report(err == 0, f"{name:22s} {w}x{h} vs SUNKEN on {face} around it: max error {err}"))
 
     # a menu bar item with its menu open: sunken, nothing moves (the bar kept growing by 1px)
     geo = {}

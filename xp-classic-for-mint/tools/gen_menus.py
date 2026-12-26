@@ -61,7 +61,8 @@ def combo_rules(sch, assets):
     out.append(rule(sels([entry], states), **common, border_right_width="0", min_height=f"{bh}px",
                     padding="0 3px", caret_color=text,
                     **classic.edge_css(sch, classic.sided(classic.SUNKEN, ("right",)), face="Window")))
-    out.append(rule(sels([f"{entry} + button.combo{BOOST}"], states), border_left_width="0", padding_left="0",
+    entry_button = f"{entry} + button.combo{BOOST}"
+    out.append(rule(sels([entry_button], states), border_left_width="0", padding_left="0",
                     **classic.edge_css(sch, classic.sided(classic.SUNKEN, ("left",)), face="Window")))
     # the value is highlighted while the field has focus, 2px in from the edge
     hl = f"image({sch.hex('Hilight')})"
@@ -76,8 +77,9 @@ def combo_rules(sch, assets):
                            ("pressed", (":active", ":checked", ":hover:active", ":hover:checked", ":focus:checked",
                                         ":hover:focus:checked", ":checked:backdrop"))):
         out.append(rule(", ".join(f"{field}{p} arrow" for p in pseudos), **arrow, **look(state)))
-    out.append(rule(sels([field, entry], (":disabled", ":disabled:backdrop")), color=sch.hex("GrayText"),
-                    **classic.edge_css(sch, classic.sided(classic.SUNKEN), face="ButtonFace")))
+    for sel, open_sides in ((field, ()), (entry, ("right",)), (entry_button, ("left",))):
+        out.append(rule(sels([sel], (":disabled", ":disabled:backdrop")), color=sch.hex("GrayText"),
+                        **classic.edge_css(sch, classic.sided(classic.SUNKEN, open_sides), face="ButtonFace")))
     out.append(rule(f"{field}:disabled arrow, {field}:disabled:backdrop arrow", **arrow, **look("disabled")))
     # the drop-down list
     pop = f"window#gtk-combobox-popup-window{BOOST}"

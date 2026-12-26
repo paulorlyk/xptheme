@@ -151,15 +151,17 @@ def info_bars(env):
         label = Gtk.Label(label="Message")
         ib.get_content_area().add(label)
         button = ib.add_button("OK", 1)
+        link = Gtk.LinkButton(uri="https://example.com/", label="More")
+        ib.get_content_area().add(link)
         win, box = in_window(ib)
         path = env.draw(box, f"bar-info-{kind}")
         colour = lambda w: tuple(round(v * 255) for v in  # noqa: E731
                                  (lambda c: (c.red, c.green, c.blue))(w.get_style_context().get_color(w.get_state_flags())))
-        got_text, button_text = colour(label), colour(button.get_child())
+        got_text, button_text, link_text = colour(label), colour(button.get_child()), colour(link.get_child())
         win.destroy()
         got = pixels(path)(1, 1)
-        ok = got == fill and got_text == text and button_text == (0, 0, 0)
-        results.append(report(ok, f"info bar {kind:8s}: fill {got} (want {fill}), text {got_text} (want {text}),"
+        ok = got == fill and got_text == link_text == text and button_text == (0, 0, 0)
+        results.append(report(ok, f"info bar {kind:8s}: fill {got} (want {fill}), text {got_text} and a link's {link_text} (want {text}),"
                                   f" its push button's text {button_text}"))
     return results
 

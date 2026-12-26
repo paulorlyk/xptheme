@@ -35,6 +35,7 @@ for state, rings in classic.BUTTON.items():
 #   widget_refs.py <out-dir> glyph NAME W H DIRECTION ARROW-WIDTH STATE PRESSED-RINGS   (classic.glyph_button)
 #   widget_refs.py <out-dir> toolbar-checked NAME W H   (a checked toolbar button: THIN_SUNKEN, a ButtonFace
 #       ring, then ButtonHilight where x + y is odd, as a real XP's)
+#   widget_refs.py <out-dir> indicator NAME W H KIND VALUE STATE   (gen_checks' picture over ButtonFace)
 #   widget_refs.py <out-dir> thumb NAME W H POINT   (classic.thumb over ButtonFace)
 #   widget_refs.py <out-dir> button-cut NAME W H STATE SIDE   (a push button in classic.BUTTON's STATE with
 #       only its innermost ring on SIDE, right, bottom or - (all): the whole button drawn its outer rings'
@@ -54,6 +55,11 @@ if len(sys.argv) > 2:
             for x in range(2, w - 2):
                 if (x + y) % 2:
                     img.putpixel((x, y), sch.color("ButtonHilight"))
+    elif kind == "indicator":   # KIND: checkbox or radio
+        import gen_checks
+        from PIL import Image
+        img = Image.new("RGBA", (w, h), sch.color("ButtonFace") + (255,))
+        img.alpha_composite(getattr(gen_checks, sys.argv[6])(sch, sys.argv[7].replace("off", ""), sys.argv[8]))
     elif kind == "thumb":       # classic.thumb over ButtonFace; POINT: top, bottom or -
         from PIL import Image
         img = Image.new("RGBA", (w, h), sch.color("ButtonFace") + (255,))

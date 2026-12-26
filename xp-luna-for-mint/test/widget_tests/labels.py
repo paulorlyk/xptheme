@@ -4,7 +4,9 @@ border, the title ActiveCaption, the selected day in the title colour, the weekd
 neighbouring months' days GrayText; disabled, the title InactiveCaption."""
 from gi.repository import Gtk
 
-from .common import pixels, report, settle, size
+from .common import hold, pixels, report, settle, size
+
+F = Gtk.StateFlags
 
 NAMES = ("text", "gray", "link", "highlight", "title", "title-off", "window", "border")
 
@@ -60,6 +62,20 @@ def labels(env):
     path = env.draw(link, "label-link")
     win.destroy()
     results.append(report(c["link"] in seen(path), f"label link: drawn in {c['link']}"))
+
+    # a link button: a flat button, whose own text colour is black
+    got = {}
+    for name, flags in (("normal", 0), ("hover", F.PRELIGHT), ("pressed", F.ACTIVE | F.PRELIGHT), ("disabled", None)):
+        b = Gtk.LinkButton(uri="https://example.com/", label="a link here")
+        if flags is None:
+            b.set_sensitive(False)
+        elif flags:
+            hold(b, flags)
+        win = shown(b)
+        got[name] = rgb(b.get_child())
+        win.destroy()
+    want = {n: c["gray" if n == "disabled" else "link"] for n in got}
+    results.append(report(got == want, f"link button: text {got} (want {want})"))
 
     sel = Gtk.Label(label="Selected text", selectable=True)
     win = shown(sel)

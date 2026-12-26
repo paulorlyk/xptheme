@@ -225,7 +225,7 @@ function geometry(win, s, titleScale, width, top, declared, k) {
 }
 
 class Caption {
-    // fresh: just mapped. Muffin draws its frame into the window's own picture, so the frame
+    // fresh: just created. Muffin draws its frame into the window's own picture, so the frame
     // appears with the client's first frame; the overlay waits for it too (the actor's
     // first-frame), or a slow window (Cinnamon Settings) showed its icon and title over whatever
     // was behind it. Windows already shown when the extension starts aren't waiting.
@@ -462,7 +462,7 @@ function restyleFrames() {
 }
 
 function track(actor, fresh) {
-    let win = actor.meta_window;
+    let win = actor?.meta_window;
     if (!win || overlays.has(win) || win.is_override_redirect())
         return;
     overlays.set(win, new Caption(win, actor, fresh));
@@ -495,7 +495,9 @@ function startGtk() {
     Gtk.StyleContext.add_provider_for_screen(screen, hideProvider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
     restyleFrames();
     let on = (obj, sig, fn) => gtkSignals.push([obj, obj.connect(sig, fn)]);
-    on(global.window_manager, 'map', (wm, actor) => track(actor, true));
+    // not the window manager's map: Muffin doesn't send it for a window that starts minimized or is
+    // first shown while workspaces switch
+    on(global.display, 'window-created', (display, win) => track(win.get_compositor_private(), true));
     on(wmPrefs, 'changed', () => refreshAll());
     on(gtkSettings, 'notify::gtk-theme-name', () => refreshAll());
     on(gtkSettings, 'notify::gtk-xft-dpi', () => refreshAll());

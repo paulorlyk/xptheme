@@ -5,7 +5,7 @@ Both themes match real XP screenshots except as listed below. The tests check wh
 ## Known limits
 
 Both themes:
-- One frame size for every window: Luna's a dialog's (3px), Classic's a resizable window's (the scheme's, 4px on XP's).
+- One frame size for every window: a dialog's, 3px (XP's resizable windows have 4px).
 - Places bar: icons beside their labels (XP stacks them).
 - Slider end ticks are long even when an app leaves out the end values.
 - Menus without shortcuts are 8px wider than XP's.

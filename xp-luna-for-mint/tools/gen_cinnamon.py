@@ -874,7 +874,7 @@ def main():
     images(th, out)
     thumbnail(th).save(out / "thumbnail.png")
     if not Path(LOGO_SVG).exists():
-        print(f"gen_cinnamon: no {LOGO_SVG} (Cinnamon not installed): the thumbnail has no logo", file=sys.stderr)
+        print(f"gen_cinnamon: no {LOGO_SVG} (Cinnamon not installed): the shut-down dialog and the thumbnail have no logo", file=sys.stderr)
     (out / "cinnamon.css").write_text(css(th))
 
 

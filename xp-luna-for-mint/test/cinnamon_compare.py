@@ -558,7 +558,7 @@ def extras(th, shot, shot_path, state):
     if state in ("sound-devices", "sound-player", "audio-chooser"):
         out += stcheck.labels(shot_path, face)
     if state == "calendar-events":
-        out += stcheck.labels(shot_path, hexrgb(gc.INFO_BK), {
+        out += stcheck.labels(shot_path, face, {
             "calendar-event-time-past": (hexrgb(th.sys(gc.MENU_GRAY)), f"MENU_GRAY ({gc.MENU_GRAY})"),
             "calendar-event-countdown": (hexrgb(th.sys("ActiveCaption")), "ActiveCaption"),
             "calendar-event-summary": ((0, 0, 0), "black")})

@@ -23,6 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # python -I omits the script dir
 sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "shared/tools"))   # ninegrid, gtkcss
 import msstyles  # noqa: E402
+from gen_labels import LINK_BUTTON  # noqa: E402
 from gen_widgets import SEL as WIDGET_SEL  # noqa: E402  (push buttons)
 from lunacss import BOOST, ms_layers, rule, run, sels  # noqa: E402
 import xpcommon  # noqa: E402
@@ -145,6 +146,7 @@ def infobar_rules(th, assets):
                         border="none", box_shadow="none", color=text))
         # the message's labels (not the labels of push buttons beside them) and links
         out.append(rule(sels([f"{box} > box > label", f"{box} *:link"], ("", ":backdrop")), color=text))
+        out.append(rule(f"{box} {LINK_BUTTON}", color=text))
         out.append(rule(sels([f"{box} selection"], ("", ":backdrop")), background_color=text, color=fill))
         close = f"{box} > button.close.flat{BOOST}"
         out.append(rule(sels([close], ("", ":backdrop")), color=text))

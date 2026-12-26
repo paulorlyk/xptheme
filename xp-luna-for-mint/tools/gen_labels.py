@@ -28,6 +28,8 @@ import msstyles  # noqa: E402
 from lunacss import BOOST, rule, run, sels  # noqa: E402
 
 TEXT = "#000000"    # XP's WindowText / ButtonText (not in luna.msstyles' [SysMetrics]: Windows' default)
+# a link button is a flat one: this out-ranks gen_toolbars' text colour in every state but disabled
+LINK_BUTTON = f"button.link.flat{BOOST}:not(.titlebutton):not(.combo):not(:disabled)"
 
 
 def label_rules(th, assets):
@@ -53,7 +55,7 @@ def label_rules(th, assets):
                  color=th.sys("HighlightText")),
             rule(sels([f"{lb} > link", f"{lb} > link:link", f"{lb} > link:visited"], ("", ":hover", ":backdrop")),
                  color=link),
-            rule(sels([f"button.link{BOOST} > label"], ("", ":hover", ":backdrop", ":visited")), color=link)]
+            rule(LINK_BUTTON, color=link)]   # (its label inherits it)
 
 
 def calendar_rules(th, assets):

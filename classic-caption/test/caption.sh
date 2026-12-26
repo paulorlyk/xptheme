@@ -27,8 +27,7 @@ for pass in ${SCALES:-1 2 3} switched; do
     echo "1x, switched from $(basename "$from"):"
   fi
   mkdir -p "$OUT/$dir"
-  if ! SCALE=$k FROM=$from "$HERE/caption-shot.sh" "$THEME" "$OUT/$dir" >"$OUT/$dir/shot.log" 2>&1 \
-     || [ ! -f "$OUT/$dir/plain.png" ]; then
+  if ! SCALE=$k FROM=$from "$HERE/caption-shot.sh" "$THEME" "$OUT/$dir" >"$OUT/$dir/shot.log" 2>&1; then
     echo "FAIL $dir: caption-shot.sh didn't finish (see $OUT/$dir/shot.log)"; rc=1; continue
   fi
   "$ROOT/build/venv/bin/python" -I "$HERE/caption_compare.py" "$THEME" "$OUT/$dir" || rc=1

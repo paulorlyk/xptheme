@@ -5,7 +5,7 @@ arrows are Explorer's group buttons (expand / collapse) in the state the pointer
 before the label; a pane's handle draws nothing."""
 from gi.repository import Gdk, Gtk
 
-from .common import DIALOG, pixels, pointer, report, settle, size
+from .common import DIALOG, best_match, pixels, pointer, report, settle, size
 
 W, H = 120, 60                                   # the labelled frame's border box (test/widget_refs.py)
 
@@ -100,27 +100,6 @@ def run(env):
                               f"separator {name:10s} {w}x{h}: lines {lines} (want shadow, highlight)"))
     results += expanders(env) + panes(env)
     return results
-
-
-def best_match(path, ref_path, box):
-    """The smallest max error of the reference placed anywhere with its corner inside `box`."""
-    got, ref = pixels(path), pixels(ref_path)
-    (w, h), (rw, rh) = size(path), size(ref_path)
-    x0, y0, x1, y1 = box
-    best = (999, None)
-    for oy in range(y0, min(y1, h - rh) + 1):
-        for ox in range(x0, min(x1, w - rw) + 1):
-            err = 0
-            for y in range(rh):
-                for x in range(rw):
-                    err = max(err, max(abs(p - q) for p, q in zip(got(ox + x, oy + y), ref(x, y))))
-                    if err >= best[0]:
-                        break
-                if err >= best[0]:
-                    break
-            if err < best[0]:
-                best = (err, (ox, oy))
-    return best
 
 
 def expanders(env):

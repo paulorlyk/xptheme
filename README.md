@@ -68,7 +68,7 @@ Choose one in *System Settings → Themes → Mouse Pointer* (the preview is XP'
 
 ### The taskbar
 
-The desktop theme gives Cinnamon's panel XP's taskbar: the green start button (with the Cinnamon logo, not the Windows flag), Quick Launch, the window buttons and the blue notification area. The start menu has XP's colours in Cinnamon's layout. Dialogs and the Alt-Tab switcher are grey boxes in XP's raised edge, and the log-out dialog looks like XP's *Turn off computer*. Applet menus are XP's raised popups, and tooltips, notifications, the calendar and the OSDs are XP's yellow balloons.
+The desktop theme gives Cinnamon's panel XP's taskbar: the green start button (with the Cinnamon logo, not the Windows flag), Quick Launch, the window buttons and the blue notification area. The start menu has XP's colours in Cinnamon's layout. Dialogs and the Alt-Tab switcher are grey boxes in XP's raised edge, and the log-out dialog looks like XP's *Turn off computer*. Applet menus are XP's raised popups, the calendar among them, and tooltips, notifications and the OSDs are XP's yellow balloons.
 
 A theme can't change panel or applet settings, so set these by hand:
 

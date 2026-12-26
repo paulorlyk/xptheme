@@ -463,7 +463,7 @@ def popups_css(sch):
     context menus as XP's menus (EDGE_RAISED round Menu, items Hilight with HilightText, etched
     separators, greyed text MENU_GRAY), check boxes and radio buttons gen_checks'; tooltips in
     InfoWindow and InfoText with a WindowFrame line (gen_tooltips); notifications, the OSDs and the
-    resize popup as XP's balloon tips in those colours, the calendar on one with its tail; sliders
+    resize popup as XP's balloon tips in those colours; the calendar in a menu's edge; sliders
     on the trackbar's sunken channel (the fill Hilight, the handle SLIDER_COLOUR); a level and the
     player's position as the progress bar (Hilight in its thin sunken edge); the player's buttons
     flat toolbar buttons."""

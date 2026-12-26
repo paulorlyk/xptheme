@@ -43,6 +43,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # python -I omits the script dir
 sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "shared/tools"))   # ninegrid, gtkcss
+import gen_assets  # noqa: E402
 import msstyles  # noqa: E402
 import muffin  # noqa: E402
 import ninegrid  # noqa: E402
@@ -70,21 +71,19 @@ SLACK = 2
 BTN_MARGIN_R, BTN_MARGIN_L = -3, -1 - SLACK
 
 
-def boxed_buttons(assets):
-    """box-<name> copies of the caption button bitmaps (gen_assets' btn-*, max-btn-* and their
-    inactive- variants) in BTN_W + SLACK px boxes: at 1x the bitmap at SLACK, at 2x/3x pixel-
-    enlarged and moved left by Muffin's offset at that scale (maximised windows have no frame
-    and no offset)."""
+def boxed_buttons(assets, th):
+    """box-<name>: the caption button bitmaps (gen_assets' btn-*, max-btn-* and their inactive-
+    variants) in BTN_W + SLACK px boxes: at 1x the bitmap at SLACK, at 2x/3x pixel-enlarged and
+    moved left by Muffin's offset at that scale (maximised windows have no frame and no offset)."""
     def shift(frame, side, pad):
         return {k: muffin.offsets(1000, frame, (side, side) + pad, (BTN_W + SLACK, BTN_W),
                                   (-1 - SLACK, -3, 0, 0), k) for k in (2, 3)}
     normal = shift((3, 3, 0, 3), 5, (6, 2))
     maxed = shift((0, 0, 0, 0), 5, (2, 3))
-    for src in sorted(assets.glob("*btn-*.png")):
-        if "@" in src.name or src.name.startswith("box-"):
-            continue
-        off = maxed if "max-btn-" in src.name else normal
-        img = Image.open(src).convert("RGBA")
+    images = gen_assets.buttons(th, 1)
+    images.update({f"inactive-{k}": v for k, v in gen_assets.buttons(th, 2).items()})
+    for name, img in images.items():
+        off = maxed if "max-btn-" in name else normal
         for k in (1, 2, 3):
             # every button the same: Muffin's offset depends on the scale, not on the button
             dx, dy = (0, 0) if k == 1 else off[k][0]
@@ -92,7 +91,7 @@ def boxed_buttons(assets):
             assert 0 <= SLACK - dx and dy == 0, f"Muffin offset {dx, dy} at {k}x needs more slack"
             box = Image.new("RGBA", ((BTN_W + SLACK) * k, BTN_W * k), (0, 0, 0, 0))
             box.paste(img.resize((img.width * k, img.height * k), Image.NEAREST), ((SLACK - dx) * k, 0))
-            box.save(assets / (f"box-{src.stem}.png" if k == 1 else f"box-{src.stem}@{k}.png"))
+            box.save(assets / (f"box-{name}.png" if k == 1 else f"box-{name}@{k}.png"))
 
 
 def a(name):
@@ -259,6 +258,6 @@ def css(assets, th):
 
 if __name__ == "__main__":
     args, theme = msstyles.from_argv(sys.argv[1:])
-    boxed_buttons(Path(args[0]))
+    boxed_buttons(Path(args[0]), theme)
     with open(args[1], "w") as fh:
         fh.write(css(Path(args[0]), theme))

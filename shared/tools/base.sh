@@ -1,4 +1,5 @@
-# Resolve a base GTK 3 theme for an XP theme to import (sourced by xp-*-for-mint/build.sh).
+# Resolve a base GTK 3 theme for an XP theme to import (sourced by xp-*-for-mint/build.sh, after
+# buildenv.sh).
 #
 # resolve_base NAME|DIR sets:
 #   BASE_NAME  the theme's name
@@ -21,7 +22,7 @@ find_theme_dir() {
 }
 
 resolve_base() {
-  local want="$1" dir=""
+  local want="$1" dir="" path
   BASE_GRES=""
   case "$want" in
     Adwaita|"") BASE_NAME=Adwaita; BASE_CSS="resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css"; return 0 ;;
@@ -29,7 +30,8 @@ resolve_base() {
     HighContrast) BASE_NAME=$want; BASE_CSS="resource:///org/gtk/libgtk/theme/HighContrast/gtk-contained.css"; return 0 ;;
     HighContrastInverse) BASE_NAME=$want; BASE_CSS="resource:///org/gtk/libgtk/theme/HighContrast/gtk-contained-inverse.css"; return 0 ;;
   esac
-  if [ -f "$want/gtk-3.0/gtk.css" ]; then dir="$(realpath "$want")"; else dir="$(find_theme_dir "$want")"; fi
+  path="$(from_caller "$want")"
+  if [ -f "$path/gtk-3.0/gtk.css" ]; then dir="$(realpath "$path")"; else dir="$(find_theme_dir "$want")"; fi
   if [ -z "$dir" ]; then
     echo "base theme '$want' not found, using Adwaita" >&2
     resolve_base Adwaita

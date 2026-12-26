@@ -35,7 +35,8 @@ MAX_W = 1024                 # width a maximised caption is drawn at before cutt
 BTN = 21                     # caption buttons are 21x21
 BTN_Y = 5
 MAX_BTN_Y = 2
-BTN_X = {"minimize": 188, "maximize": 211, "restore": 211, "close": 234}
+BTN_X = {"minimize": 188, "maximize": 211, "close": 234}
+MAX_BTN_X = {"minimize": MAX_W - 69, "restore": MAX_W - 46, "close": MAX_W - 23}
 SIDE = 3                     # frame thickness (left / right / bottom)
 SIDE_SRC = 4                 # XP's side frame bitmaps are drawn this wide, outer column clipped
 SCALES = (1, 2, 3)           # HiDPI copies written for each bitmap (see save)
@@ -47,7 +48,7 @@ PARTS = {"minimize": "minbutton", "maximize": "maxbutton", "restore": "restorebu
 
 
 def window(th, state):
-    """All bitmaps of one window state (1 active, 2 inactive)."""
+    """The caption and frame bitmaps of one window state (1 active, 2 inactive)."""
     out = {}
     cap = th.draw("window", "caption", state, (W, TITLE_H))
     # caps = the bitmap's sizing margins; the middle is its centre columns, which
@@ -82,26 +83,24 @@ def window(th, state):
     out["frame-bottom-left"] = bottom.crop((0, 0, l, SIDE))
     out["frame-bottom-right"] = bottom.crop((bw - r, 0, bw, SIDE))
     out["frame-bottom"] = bottom.crop((l, 0, bw - r, SIDE))
+    return out
 
-    # buttons of maximised windows, blended over the maximised caption (2px from its top)
-    for fn, off in (("minimize", 69), ("restore", 46), ("close", 23)):
-        x = MAX_W - off
-        states = (("normal", 1), ("prelight", 2), ("pressed", 3)) if state == 1 else (("normal", 5),)
-        for name, i in states:
-            painted = mx.crop((x, MAX_BTN_Y, x + BTN, MAX_BTN_Y + BTN))
-            for _ in range(REPAINTS):
-                painted = msstyles.over(th.draw("window", PARTS[fn], i, (BTN, BTN)), painted)
-            out[f"max-btn-{fn}-{name}"] = painted
 
-    for fn, part in PARTS.items():
-        x = BTN_X[fn]
-        # caption-button states: 1 normal, 2 hot, 3 pushed, 4 disabled, 5-8 the same inactive
-        states = (("normal", 1), ("prelight", 2), ("pressed", 3)) if state == 1 else (("normal", 5),)
-        for name, i in states:
-            painted = cap.crop((x, BTN_Y, x + BTN, BTN_Y + BTN))
-            for _ in range(REPAINTS):
-                painted = msstyles.over(th.draw("window", part, i, (BTN, BTN)), painted)
-            out[f"btn-{fn}-{name}"] = painted
+def buttons(th, state):
+    """The caption buttons of one window state (1 active, 2 inactive), blended over the caption at
+    their place: btn-* and, over the maximised caption, max-btn-*. gen_css.py boxes and saves them."""
+    # caption-button states: 1 normal, 2 hot, 3 pushed, 4 disabled, 5-8 the same inactive
+    states = (("normal", 1), ("prelight", 2), ("pressed", 3)) if state == 1 else (("normal", 5),)
+    out = {}
+    for pfx, caption, size, xs, y in (("", "caption", (W, TITLE_H), BTN_X, BTN_Y),
+                                      ("max-", "maxcaption", (MAX_W, MAX_TITLE_H), MAX_BTN_X, MAX_BTN_Y)):
+        cap = th.draw("window", caption, state, size)
+        for fn, x in xs.items():
+            for name, i in states:
+                painted = cap.crop((x, y, x + BTN, y + BTN))
+                for _ in range(REPAINTS):
+                    painted = msstyles.over(th.draw("window", PARTS[fn], i, (BTN, BTN)), painted)
+                out[f"{pfx}btn-{fn}-{name}"] = painted
     return out
 
 

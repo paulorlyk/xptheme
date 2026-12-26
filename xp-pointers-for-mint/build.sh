@@ -7,7 +7,9 @@
 #   ("Windows default", the scheme of both Luna and Windows Classic). They are only read from
 #   PATH; the resulting themes contain Microsoft's artwork: for personal use, don't publish them.
 set -euo pipefail
+CALLER="$PWD"
 cd "$(dirname "$0")"
+. ../shared/tools/buildenv.sh
 
 USER32="${XP_USER32:-}"
 while [ $# -gt 0 ]; do
@@ -17,15 +19,13 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$USER32" ] || { echo "usage: build.sh --user32 /path/to/user32.dll" >&2; exit 2; }
+USER32="$(from_caller "$USER32")"
 [ -f "$USER32" ] || { echo "no such file: $USER32" >&2; exit 2; }
 
 BUILD=build
 THEMES=(XP-Pointers-for-Mint XP-Pointers-No-Shadow-for-Mint)
 
-if [ ! -x "$BUILD/venv/bin/python" ]; then
-  python3 -m venv "$BUILD/venv"
-  "$BUILD/venv/bin/pip" install -q pillow
-fi
+ensure_venv "$BUILD/venv"
 PY="$BUILD/venv/bin/python -I"
 INHERITS=$($PY -c 'import sys; sys.path.insert(0, "tools"); import gen_pointers; print(gen_pointers.INHERITS)')
 

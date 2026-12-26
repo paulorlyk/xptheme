@@ -420,7 +420,7 @@ def extras(shot, shot_path, state):
     if state == "audio-chooser":
         out += dialog(shot, shot_path) + stcheck.labels(shot_path, c("ButtonFace"))
     if state == "calendar-events":
-        out += stcheck.labels(shot_path, c("InfoWindow"), {
+        out += stcheck.labels(shot_path, c("Menu"), {
             "calendar-event-time-past": (c(gc.MENU_GRAY), f"MENU_GRAY ({gc.MENU_GRAY})"),
             "calendar-event-countdown": (c(gc.MENU_GRAY), f"MENU_GRAY ({gc.MENU_GRAY})"),
             "calendar-event-summary": (c("MenuText"), "MenuText")})

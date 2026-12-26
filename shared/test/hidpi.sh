@@ -16,7 +16,8 @@ mkdir -p "$OUT"
 
 for s in 1 2 3; do
   for f in "" --backdrop --maximized; do
-    xvfb-run -a python3 "$HERE/render_frame.py" "$THEME" "$s" "$OUT/frame-${s}x$f.png" $f >/dev/null 2>&1
+    xvfb-run -a python3 "$HERE/render_frame.py" "$THEME" "$s" "$OUT/frame-${s}x$f.png" $f >"$OUT/render.log" 2>&1 ||
+      { echo "FAIL ${s}x ${f:-active}: the frame wasn't rendered:" >&2; cat "$OUT/render.log" >&2; exit 1; }
   done
 done
 

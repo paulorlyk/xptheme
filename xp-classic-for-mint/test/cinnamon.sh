@@ -14,9 +14,10 @@ JOBS=${JOBS:-$(( ($(nproc) + 3) / 4 ))}
 dbus-send --system --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.GetId >/dev/null 2>&1 \
   || { sudo mkdir -p /run/dbus; sudo rm -f /run/dbus/pid /run/dbus/system_bus_socket; sudo dbus-daemon --system --fork; }
 queue=()
-flush() {   # print the finished reports at the head of the queue
-  while [ ${#queue[@]} -gt 0 ] && [ -e "${queue[0]}.done" ]; do
+flush() {   # [all]: print the finished reports at the head of the queue (all: every job has ended)
+  while [ ${#queue[@]} -gt 0 ] && { [ -e "${queue[0]}.done" ] || [ "${1:-}" = all ]; }; do
     cat "${queue[0]}.report"; [ ! -e "${queue[0]}.failed" ] || fail=1
+    [ -e "${queue[0]}.done" ] || { echo "FAIL ${queue[0]##*/}: its job ended early"; fail=1; }
     rm -f "${queue[0]}.report" "${queue[0]}.failed" "${queue[0]}.done"; queue=("${queue[@]:1}")
   done
 }
@@ -40,6 +41,6 @@ done
 # Cinnamon 6.6 sizing the switcher's list for 64px icons while its items keep 96px ones (it picks
 # the icon size before the list is styled): 15 windows on a screen this wide, at 2x, hits that here
 case " ${STATES:-crowded-alt-tab} " in *" crowded-alt-tab "*) SCREEN=1960x1080 WINDOWS=15 run 2 crowded-alt-tab crowded-alt-tab-15 ;; esac
-wait; flush
+wait; flush all
 [ $fail = 0 ] && echo "all ok" || echo "FAILED"
 exit $fail

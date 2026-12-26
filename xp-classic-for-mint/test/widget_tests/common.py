@@ -72,8 +72,8 @@ def colour_box(path, rgb, box):
 
 def ref(env, name, w, h, *spec):
     """A reference drawn now by test/widget_refs.py (the venv's Pillow) at the size GTK gave:
-    spec ("edge", RINGS, FACE), ("glyph", DIRECTION, ARROW-WIDTH, STATE, PRESSED-RINGS or "-") or
-    ("thumb", POINT or "-")."""
+    spec ("edge", RINGS, FACE), ("glyph", DIRECTION, ARROW-WIDTH, STATE, PRESSED-RINGS or "-"),
+    ("thumb", POINT or "-") or ("indicator", KIND, VALUE, STATE)."""
     kind, *args = spec
     subprocess.run([str(ROOT / "build/venv/bin/python"), "-I", str(ROOT / "test/widget_refs.py"), str(env.refs),
                     kind, name, str(w), str(h), *map(str, args)], check=True, stdout=subprocess.DEVNULL)

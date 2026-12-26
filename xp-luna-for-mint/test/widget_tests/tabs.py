@@ -1,8 +1,8 @@
-"""Notebook tabs (gen_tabs): top and left tabs written out for inspection; the tab strip's height
-with close and action buttons, and the page border only on show-border notebooks."""
-from gi.repository import Gtk
+"""Notebook tabs (gen_tabs): each side's tabs against XP's parts; the tab strip's height with close
+and action buttons, and the page border only on show-border notebooks."""
+from gi.repository import Gdk, Gtk
 
-from .common import pixels, report
+from .common import diff, pixels, report, settle
 
 PAGE_BORDER = (0x91, 0x9B, 0x9C)
 
@@ -21,6 +21,65 @@ def page_edges(env, show_border):
     # bottom edge: the last rows (XP's own pane, drawn from luna.msstyles, has a 2px shadow below its border)
     bottom = next((px(100, y) for y in range(99, 94, -1) if px(100, y) == PAGE_BORDER), px(100, 99))
     return px(0, pa.y + pa.height // 2), bottom
+
+
+SIDES = {"top": Gtk.PositionType.TOP, "bottom": Gtk.PositionType.BOTTOM, "left": Gtk.PositionType.LEFT,
+         "right": Gtk.PositionType.RIGHT}
+
+
+def hover_tab(nb, i):
+    """Move the pointer over tab i: tabs aren't widgets, so their :hover can't be set."""
+    a = nb.get_tab_label(nb.get_nth_page(i)).get_allocation()
+    ev = Gdk.Event.new(Gdk.EventType.MOTION_NOTIFY)
+    ev.motion.window, ev.motion.send_event = nb.get_window(), True
+    ev.motion.x, ev.motion.y = a.x + a.width / 2, a.y + a.height / 2
+    ev.set_device(Gdk.Display.get_default().get_default_seat().get_pointer())
+    nb.event(ev)
+
+
+def tab_parts(env):
+    """Three blank tabs on each side, the second or the first selected and the third hovered or not:
+    each tab's own pixels (the selected one lies over its neighbours) are XP's part at its size."""
+    results = []
+    for side, pos in SIDES.items():
+        for current, hovered in ((1, None), (0, 2)):
+            nb = Gtk.Notebook(tab_pos=pos)
+            for _ in range(3):
+                blank = Gtk.Box()
+                blank.set_size_request(40, 14)
+                nb.append_page(Gtk.Box(), blank)
+            nb.show_all()
+            nb.set_current_page(current)
+            nb.set_size_request(260, 160)
+            win = Gtk.OffscreenWindow()
+            win.add(nb)
+            win.show_all()
+            settle()
+            if hovered is not None:
+                hover_tab(nb, hovered)
+                settle()
+            path = env.out / f"tabs-{side}-{current}.png"
+            win.get_pixbuf().savev(str(path), "png", [], [])
+            got, boxes = pixels(path), []
+            # the tab's box: its label's, the padding (gen_tabs) and the 1px border on three sides
+            px, py = (10, 2) if side in ("top", "bottom") else (6, 4)
+            for i in range(3):
+                a = nb.get_tab_label(nb.get_nth_page(i)).get_allocation()
+                l, r, t, b = (p + (side != s) for p, s in ((px, "right"), (px, "left"), (py, "bottom"), (py, "top")))
+                boxes.append((a.x - l, a.y - t, a.width + l + r, a.height + t + b))
+            win.destroy()
+            sx, sy, sw, sh = boxes[current]
+            for i, (x0, y0, w, h) in enumerate(boxes):
+                state = "selected" if i == current else "hot" if i == hovered else "normal"
+                name = f"ref-tab-{side}-{'first' if i == 0 else 'other'}-{state}-{w}x{h}.png"
+                if not (env.refs / name).exists():
+                    results.append(report(False, f"{side} tab {i + 1} {state}: {w}x{h}, no such reference"))
+                    continue
+                ref = pixels(env.refs / name)
+                worst = max(diff(got(x0 + x, y0 + y), ref(x, y)) for y in range(h) for x in range(w)
+                            if i == current or not (sx <= x0 + x < sx + sw and sy <= y0 + y < sy + sh))
+                results.append(report(worst <= 1, f"{side:6s} tab {i + 1} {state:8s} {w}x{h}: max error {worst}"))
+    return results
 
 
 def filled_page(env):
@@ -92,4 +151,4 @@ def run(env):
     want = plain.get_allocation().width
     pad_ok = report(a.width == want and want > 16,
                     f"tab strip action button     {a.width}px wide (a flat button elsewhere: {want})")
-    return [strip_ok, border_ok, filled_page(env), pad_ok]
+    return [strip_ok, border_ok, filled_page(env), pad_ok] + tab_parts(env)

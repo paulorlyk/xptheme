@@ -175,19 +175,28 @@ titles = json.loads((SHOTS / "titles.json").read_text())
 first = load("windows.png")
 # a window that hasn't drawn its first frame shows nothing, caption included (Muffin's frame
 # comes with that frame); once it has, its caption is there
-if (SHOTS / "slow-early.png").exists():
-    before, early, late = load("slow-before.png"), load("slow-early.png"), load("slow-late.png")
-    k0 = before.width // 640
-    # only where the slow window goes, left of the focused window it covers (the panel gains a
-    # button, and that window's frame changes as focus moves; Luna's border colour with it), where
-    # its icon and title would be
-    area = tuple(v * k0 for v in (150, 150, 320, 300))
-    n = sum(a != b for a, b in zip(before.crop(area).tobytes(), early.crop(area).tobytes()))
-    report(n == 0, "slow window: nothing before its first frame", f"{n} bytes changed")
-    box = tuple(v * k0 for v in (150, 150, 450, 175))     # the slow window's caption row
-    n = sum(a != b for a, b in zip(before.crop(box).tobytes(), late.crop(box).tobytes()))
-    report(n > 0, "slow window: its frame and caption after it", f"{n} bytes changed")
+before, early, late = load("slow-before.png"), load("slow-early.png"), load("slow-late.png")
 k = first.width // 640                           # caption-shot.sh's screen is 640 x 400 logical
+# only where the slow window goes, left of the focused window it covers (the panel gains a
+# button, and that window's frame changes as focus moves; Luna's border colour with it), where
+# its icon and title would be
+area = tuple(v * k for v in (150, 150, 320, 300))
+n = sum(a != b for a, b in zip(before.crop(area).tobytes(), early.crop(area).tobytes()))
+report(n == 0, "slow window: nothing before its first frame", f"{n} bytes changed")
+box = tuple(v * k for v in (150, 150, 450, 175))     # the slow window's caption row
+n = sum(a != b for a, b in zip(before.crop(box).tobytes(), late.crop(box).tobytes()))
+report(n > 0, "slow window: its frame and caption after it", f"{n} bytes changed")
+# windows Muffin doesn't announce as opening (minimized from the start, or on another workspace):
+# their icon at its place once they are shown, and so their caption
+for shot_name, title in (("minimized", "Started minimized"), ("workspace", "Opened elsewhere")):
+    shot = load(f"{shot_name}.png").load()
+    win = next(w for w in json.loads((SHOTS / f"{shot_name}.json").read_text()) if w["title"] == title)
+    (ix, iy), _, _, _ = layout(win["frame"][2] // k, False, win["focused"])
+    icon = Image.open(ICON_FILE).convert("RGBA").resize((ICON * k, ICON * k), Image.NEAREST)
+    x0, y0 = win["frame"][0] + ix * k, win["frame"][1] + iy * k
+    solid = [(x, y) for y in range(icon.height) for x in range(icon.width) if icon.getpixel((x, y))[3] == 255]
+    n = sum(shot[x0 + x, y0 + y] != icon.getpixel((x, y))[:3] for x, y in solid)
+    report(n == 0, f"{title}: its caption shown", f"{n} of the icon's {len(solid)} opaque px differ")
 print(f"{THEME.name}, {k}x")
 for shot_name, plain_name, json_name, plain_json in (("windows.png", "plain.png", "windows.json", "plain.json"),
                                                      ("maximized.png", "plain-max.png", "maximized.json", None)):

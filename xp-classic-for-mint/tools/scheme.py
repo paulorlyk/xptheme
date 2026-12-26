@@ -61,8 +61,8 @@ COLORS = {
 # Colours XP's Windows Classic.theme leaves out, each with the colour Windows draws its parts in
 # instead when it's unset: MenuBar and MenuHilight are only used with flat menus
 # (SPI_GETFLATMENU, off in Classic), where Windows draws the menu bar in Menu and the selected
-# item in Hilight. HotTrackingColor and ButtonAlternateFace have no stand-in: the generators
-# don't use them.
+# item in Hilight. HotTrackingColor has none here: links choose their own (Hilight). Nothing uses
+# ButtonAlternateFace.
 OPTIONAL = {"MenuBar": "Menu", "MenuHilight": "Hilight", "HotTrackingColor": None, "ButtonAlternateFace": None}
 
 

@@ -19,7 +19,8 @@ NAMES=$(build/venv/bin/python -I -c '
 import sys; sys.path.insert(0, "tools"); import gen_pointers
 print(" ".join(n for ns in gen_pointers.POINTERS.values() for n in ns))')
 
-rm -rf "$OUT"; mkdir -p "$OUT"
+mkdir -p "$OUT"
+for t in "${THEMES[@]}"; do rm -f "$OUT/$t"-*.{conf,json,log}; done
 export HOME="$(mktemp -d)"
 trap 'rm -rf "$HOME"' EXIT
 mkdir -p "$HOME/.icons"

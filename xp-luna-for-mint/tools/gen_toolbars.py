@@ -79,16 +79,13 @@ def flat_rules(th, assets):
     out.append(rule(f"{arrow} image", opacity="0", margin="0 -3px 0 -2px", min_width="0"))
     for name, i, pseudos in (("normal", 1, ("", ":backdrop"),),) + tuple(forms) + (
             ("disabled", 4, (":disabled", ":disabled:hover", ":disabled:checked", ":disabled:active")),):
-        props = ms_layers(th._source("toolbar", "splitbuttondropdown", None, i),
-                          msstyles._ints(th.prop("toolbar", "splitbuttondropdown", None, "SizingMargins")),
-                          f"toolbar-splitbuttondropdown-{name}", assets)
-        if name in ("normal", "disabled"):          # empty background, glyph only
-            props = dict(background_image="none", background_size="auto", background_position="0 0")
-        props["background_image"] = scaled(f"toolbar-arrow-{name}") + (
-            "" if props["background_image"] == "none" else ", " + props["background_image"])
-        props["background_size"] = "auto" + ("" if name in ("normal", "disabled") else ", " + props["background_size"])
-        props["background_position"] = "center" + (
-            "" if name in ("normal", "disabled") else ", " + props["background_position"])
+        props = dict(background_image=scaled(f"toolbar-arrow-{name}"), background_size="auto",
+                     background_position="center")
+        if name not in ("normal", "disabled"):      # (those have an empty background: glyph only)
+            bg = ms_layers(th._source("toolbar", "splitbuttondropdown", None, i),
+                           msstyles._ints(th.prop("toolbar", "splitbuttondropdown", None, "SizingMargins")),
+                           f"toolbar-splitbuttondropdown-{name}", assets)
+            props = {**bg, **{k: f"{v}, {bg[k]}" for k, v in props.items()}}
         props["background_repeat"] = "no-repeat"
         if name == "hover":
             hover_arrow = props

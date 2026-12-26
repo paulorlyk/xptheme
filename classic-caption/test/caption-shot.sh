@@ -7,9 +7,10 @@
 # the caption, what caption_compare.py diffs against). Last, with the extension back on, a window
 # that draws its first frame 3s late (as Cinnamon Settings is slow to): slow-before.png, then
 # slow-early.png during its stall (nothing of it may show yet: its frame is drawn with it) and
-# slow-late.png once it has drawn. Each window but the dialog has an icon;
+# slow-late.png once it has drawn. Then a window that started minimized, restored (minimized.png),
+# and one opened on another workspace, once switched to (workspace.png). Each window but the dialog has an icon;
 # the dialog has none (as XP's). The windows are GTK windows on a ButtonFace-free client colour.
-# Also written: windows.json, maximized.json, plain.json (each window's frame and client rects,
+# Also written: windows.json, maximized.json, plain.json, minimized.json, workspace.json (each window's frame and client rects,
 # in screen pixels) and titles.json (each title's Pango extents in the extension's font, logical
 # pixels), for caption_compare.py.
 # With FROM=THEME-DIR|NAME (another built theme, or a GTK theme's name) Cinnamon and the windows
@@ -22,6 +23,9 @@ THEME_DIR=$(realpath "$1") OUT=$(realpath -m "$2"); NAME=$(basename "$THEME_DIR"
 HERE=$(dirname "$(realpath "$0")"); EXT=$(realpath "$HERE/../classic-caption@paulorlyk")
 export SCALE=${SCALE:-1} LAYOUT=${LAYOUT:-:minimize,maximize,close} FROM=${FROM:-} NAME
 mkdir -p "$OUT"
+# a failed run must not leave an earlier run's shots to be compared
+rm -f "$OUT"/{windows,maximized,disabled,plain,plain-max,slow-before,slow-early,slow-late,minimized,workspace}.png \
+      "$OUT"/{windows,maximized,plain,titles,minimized,workspace}.json
 HOMEDIR=$(mktemp -d)
 mkdir -p "$HOMEDIR/.local/share/themes" "$HOMEDIR/.local/share/cinnamon/extensions" "$HOMEDIR/.config/gtk-3.0"
 ln -s "$THEME_DIR" "$HOMEDIR/.local/share/themes/$NAME"
@@ -35,7 +39,7 @@ dbus-send --system --print-reply --dest=org.freedesktop.DBus / org.freedesktop.D
 DISP=:93
 Xvfb $DISP -screen 0 $((640 * SCALE))x$((400 * SCALE))x24 +extension GLX >/dev/null 2>&1 &
 XVFB=$!
-trap 'kill $XVFB 2>/dev/null; rm -rf "$HOMEDIR"' EXIT
+trap 'kill $XVFB 2>/dev/null || true; rm -rf "$HOMEDIR" || true' EXIT
 for _ in $(seq 100); do xdpyinfo -display $DISP >/dev/null 2>&1 && break; sleep 0.05; done
 export DISPLAY=$DISP HOME=$HOMEDIR XDG_CONFIG_HOME=$HOMEDIR/.config XDG_DATA_HOME=$HOMEDIR/.local/share \
        XDG_CACHE_HOME=$HOMEDIR/.cache LIBGL_ALWAYS_SOFTWARE=1 XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=X-Cinnamon OUT \
@@ -70,10 +74,10 @@ xsetroot -solid '#004e98'
 cinnamon --replace > "$HOME/cinnamon.log" 2>&1 &
 wait_js 'imports.ui.extensionSystem.runningExtensions.includes("classic-caption@paulorlyk")' "the extension" || {
   gdbus call --session --dest org.Cinnamon --object-path /org/Cinnamon --method org.Cinnamon.Eval 'JSON.stringify([global.settings.get_strv("enabled-extensions"), imports.ui.extensionSystem.enabledExtensions, imports.ui.extensionSystem.runningExtensions, imports.ui.extension.extensions.map(e => e.uuid)])' >&2; tail -40 "$HOME/cinnamon.log" >&2; exit 1; }
-S=$SCALE
-win() {   # title x y w h [dialog-of]
+S=$SCALE WINS=()
+win() {   # title x y w h [dialog-of]; START=minimized starts it so
   python3 - "$@" <<'PY' &
-import gi, sys; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk, Gdk
+import gi, os, sys; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk, Gdk
 title, x, y, w, h = sys.argv[1], *map(int, sys.argv[2:6])
 win = Gtk.Window(title=title)
 if len(sys.argv) > 6:
@@ -93,8 +97,12 @@ except (ValueError, ImportError):
 on_signal(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, lambda: win.set_title("") or True)   # the plain shots
 css = Gtk.CssProvider(); css.load_from_data(b"window { background: #00ff00; }")
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 900)
-win.connect("destroy", Gtk.main_quit); win.show_all(); Gtk.main()
+win.connect("destroy", Gtk.main_quit)
+if os.environ.get("START") == "minimized":
+    win.iconify()
+win.show_all(); Gtk.main()
 PY
+  WINS+=($!)
   until_ok "$1" bash -c "wmctrl -l | grep -qF \" $1\""
 }
 win "untitled - Paint" 40 40 254 120
@@ -158,7 +166,7 @@ wait_js '!imports.ui.extensionSystem.runningExtensions.includes("classic-caption
 sleep 0.5
 import -window root "$OUT/disabled.png"
 # no titles: the theme's own frames (each window's GTK sets its title empty on SIGUSR1)
-pkill -USR1 -f '^python3 - ' || true
+kill -USR1 "${WINS[@]}"
 until_ok "the titles emptied" bash -c "! xprop -id $FOCUS _NET_WM_NAME | grep -q Notepad"
 sleep 0.5
 import -window root "$OUT/plain-max.png"
@@ -185,7 +193,26 @@ sleep 1
 import -window root "$OUT/slow-early.png"
 sleep 3
 import -window root "$OUT/slow-late.png"
+START=minimized win "Started minimized" 40 40 254 120
+# (moved as it is created, before it is ever shown: GTK can't ask for a workspace)
+eval_js '(() => { let id = global.display.connect("window-created", (d, w) => {
+  d.disconnect(id); w.change_workspace_by_index(1, false); }); return true; })()' >/dev/null
+win "Opened elsewhere" 40 40 254 120
+sleep 0.5
+xdotool windowactivate "$(xdotool search --name '^Started minimized' | head -1)"
+sleep 1.5
+dump minimized.json
+import -window root "$OUT/minimized.png"
+eval_js 'imports.ui.main.animations_enabled = true' >/dev/null   # (off with software rendering)
+wmctrl -s 1
+sleep 1.5
+dump workspace.json
+import -window root "$OUT/workspace.png"
 SESSION
-dbus-run-session -- bash "$HOMEDIR/session.sh" 2>&1 >/dev/null | grep -v -iE 'dbus-daemon|portal|xapp|gvfs|fuse|pw.conf|spi|realtime|^\s*$|glycin' >&2 || true
+set +e
+dbus-run-session -- bash "$HOMEDIR/session.sh" 2>&1 >/dev/null | grep -v -iE 'dbus-daemon|portal|xapp|gvfs|fuse|pw.conf|spi|realtime|^\s*$|glycin' >&2
+rc=${PIPESTATUS[0]}
+set -e
 grep -iE "classic-caption|extension|JS ERROR|Gjs-|Cjs-|error" "$HOMEDIR/cinnamon.log" | grep -v dbus-daemon | head -20 >&2 || true
+[ "$rc" = 0 ] || { echo "caption-shot: the session failed ($rc)" >&2; exit 1; }
 echo "screenshots in $OUT"

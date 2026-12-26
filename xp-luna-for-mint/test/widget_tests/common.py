@@ -47,6 +47,27 @@ class Env:
         return path
 
 
+def best_match(path, ref_path, box):
+    """The smallest max error of the reference placed anywhere with its corner inside `box`."""
+    got, ref = pixels(path), pixels(ref_path)
+    (w, h), (rw, rh) = size(path), size(ref_path)
+    x0, y0, x1, y1 = box
+    best = (999, None)
+    for oy in range(y0, min(y1, h - rh) + 1):
+        for ox in range(x0, min(x1, w - rw) + 1):
+            err = 0
+            for y in range(rh):
+                for x in range(rw):
+                    err = max(err, max(abs(p - q) for p, q in zip(got(ox + x, oy + y), ref(x, y))))
+                    if err >= best[0]:
+                        break
+                if err >= best[0]:
+                    break
+            if err < best[0]:
+                best = (err, (ox, oy))
+    return best
+
+
 def load_theme(theme):
     """The theme's gtk.css over the screen, and the dialog colour behind the widgets."""
     # the Calculator's keys are narrower than a standard (75px) XP dialog button, so lift the

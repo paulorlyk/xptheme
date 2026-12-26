@@ -36,6 +36,12 @@ for name, main, drop in (("normal", 1, 1), ("hover", 2, 2), ("arrow-hover", 1, 2
     img.alpha_composite(th.draw("toolbar", "splitbutton", main, (24, 22)), (0, 0))
     img.alpha_composite(th.draw("toolbar", "splitbuttondropdown", drop, (11, 22)), (24, 0))
     img.convert("RGB").save(out / f"ref-split-{name}.png")
+# checkboxes and radio buttons, 13x13
+for kind, part, values in (("check", "checkbox", ("off", "checked", "mixed")), ("radio", "radiobutton", ("off", "checked"))):
+    for v, value in enumerate(values):
+        for s, state in enumerate(("normal", "hover", "pressed", "disabled")):
+            th.draw("button", part, 4 * v + s + 1, (13, 13), background=dialog).convert("RGB").save(
+                out / f"ref-{kind}-{value}-{state}.png")
 # toolbars: Rebar's background 200 wide; a Toolbar.Separator and Rebar.Chevron (normal, hot,
 # pressed) over the dialog colour. Their height is the toolbar's, so a range of them
 for h in range(16, 61):
@@ -314,6 +320,17 @@ for i in range(4):
     _edges.putpixel((i, 0), _pane.getpixel((_pw - 4 + i, _ph // 2)))
     _edges.putpixel((i, 1), _pane.getpixel((_pw // 2, _ph - 4 + i)))
 _edges.save(out / "ref-tab-pane-edges.png")
+# tabs: Tab.TabItem and Tab.TopTabItem (selected), or their LeftEdge for the first one, at the size of
+# the test's blank tabs; XP has top tabs only: the other sides' are them flipped or turned
+for side, along, across in (("top", 62, 19), ("bottom", 62, 19), ("left", 24, 53), ("right", 24, 53)):
+    for place, edge in (("first", "leftedge"), ("other", "")):
+        for state, part, i in (("normal", "tabitem", 1), ("hot", "tabitem", 2), ("selected", "toptabitem", 3)):
+            tab = th.draw("tab", part + edge, i, (along, across + (3 if state == "selected" else 0)), background=dialog)
+            if side == "bottom":
+                tab = tab.transpose(Image.FLIP_TOP_BOTTOM)
+            elif side != "top":
+                tab = tab.transpose(Image.TRANSPOSE if side == "left" else Image.ROTATE_270)
+            tab.convert("RGB").save(out / f"ref-tab-{side}-{place}-{state}-{tab.width}x{tab.height}.png")
 print(f"wrote references to {out}")
 # Nemo's own parts (tools/gen_nemo.py): [SysMetrics] colours as single pixels
 for _name, _key in (("face", "Btnface"), ("shadow", "Btnshadow"), ("window", "Window"),

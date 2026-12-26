@@ -97,6 +97,7 @@ def infobar_rules(sch, assets):
                         border="none", box_shadow=f"inset 0 -1px {sch.hex('ButtonShadow')}", color=text))
         # the message's labels (not the labels of push buttons beside them) and links
         out.append(rule(sels([f"{box} > box > label", f"{box} *:link"], ("", ":backdrop")), color=text))
+        out.append(rule(f"{box} button.link{BOOST}:not(:disabled) > label", color=text))
         out.append(rule(sels([f"{box} selection"], ("", ":backdrop")), background_color=text, color=fill))
         close = f"{box} > button.close.flat{BOOST}"
         out.append(rule(sels([close], ("", ":backdrop")), color=text))

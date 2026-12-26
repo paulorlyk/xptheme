@@ -28,6 +28,13 @@ RUN apt-get update && \
 # Both themes import from shared/, next to them as in the repo.
 COPY shared/tools/ /src/shared/tools/
 
+# The Cinnamon logo (GPL artwork), which the themes read from an installed Cinnamon: just that file
+# of its package, not the desktop.
+FROM base AS logo
+RUN apt-get update && cd /tmp && apt-get download cinnamon-common && \
+    dpkg-deb --fsys-tarfile cinnamon-common_*.deb | \
+    tar -x -C / ./usr/share/icons/hicolor/scalable/apps/cinnamon-symbolic.svg
+
 # build.sh creates build/venv only if it's missing, so make it here: the theme builds
 # themselves then need no network.
 FROM base AS luna
@@ -35,6 +42,7 @@ WORKDIR /src/xp-luna-for-mint
 RUN python3 -m venv build/venv && build/venv/bin/pip install -q --no-cache-dir pillow
 COPY xp-luna-for-mint/build.sh ./
 COPY xp-luna-for-mint/tools/ tools/
+COPY --from=logo /usr/share/icons/hicolor/scalable/apps/ /usr/share/icons/hicolor/scalable/apps/
 ARG XP_BASE=Adwaita
 RUN --mount=type=bind,from=msstyles,target=/msstyles \
     XP_MSSTYLES=/msstyles/luna.msstyles XP_BASE="$XP_BASE" ./build.sh
@@ -44,6 +52,7 @@ WORKDIR /src/xp-classic-for-mint
 RUN python3 -m venv build/venv && build/venv/bin/pip install -q --no-cache-dir pillow
 COPY xp-classic-for-mint/build.sh ./
 COPY xp-classic-for-mint/tools/ tools/
+COPY --from=logo /usr/share/icons/hicolor/scalable/apps/ /usr/share/icons/hicolor/scalable/apps/
 ARG XP_BASE=Adwaita
 RUN --mount=type=bind,from=scheme,target=/scheme \
     XP_SCHEME=/scheme/scheme.theme XP_BASE="$XP_BASE" ./build.sh

@@ -11,7 +11,9 @@
 #   from PATH; the resulting theme contains Microsoft's artwork: for personal
 #   use, don't publish it.
 set -euo pipefail
+CALLER="$PWD"
 cd "$(dirname "$0")"
+. ../shared/tools/buildenv.sh
 
 MSSTYLES="${XP_MSSTYLES:-}"
 BASE="${XP_BASE:-Adwaita}"
@@ -23,16 +25,14 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$MSSTYLES" ] || { echo "usage: build.sh --msstyles /path/to/luna.msstyles" >&2; exit 2; }
+MSSTYLES="$(from_caller "$MSSTYLES")"
 [ -f "$MSSTYLES" ] || { echo "no such file: $MSSTYLES" >&2; exit 2; }
 MS=(--msstyles "$(realpath "$MSSTYLES")")
 
 BUILD=build
 OUT="$BUILD/XP-Luna-for-Mint"
 
-if [ ! -x "$BUILD/venv/bin/python" ]; then
-  python3 -m venv "$BUILD/venv"
-  "$BUILD/venv/bin/pip" install -q pillow
-fi
+ensure_venv "$BUILD/venv"
 PY="$BUILD/venv/bin/python -I"
 
 rm -rf "$OUT"
