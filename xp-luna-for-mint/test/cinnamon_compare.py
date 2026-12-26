@@ -21,6 +21,7 @@ Checks, on the bottom 30 rows (the panel):
   - the tray: TrayNotify.Background drawn wide (gen_cinnamon), exactly from its left edge to
     the screen's, outside the icons and clock.
 """
+import math
 import sys
 from pathlib import Path
 
@@ -150,57 +151,76 @@ def menu(th, shot, shot_path):
     return out
 
 
+def sample_row(img, y):
+    """An RGBA picture's row at `y`, between two rows their blend as GL samples it (premultiplied)."""
+    i = math.floor(y)
+    f = y - i
+    a, b = (min(max(k, 0), img.height - 1) for k in (i, i + 1))
+    out = []
+    for x in range(img.width):
+        p, q = img.getpixel((x, a)), img.getpixel((x, b))
+        out.append([(1 - f) * u * p[3] / 255 + f * v * q[3] / 255 for u, v in zip(p[:3], q[:3])] + [((1 - f) * p[3] + f * q[3]) / 255])
+    return out
+
+
 def scroll_check(th, shot, shot_path):
-    """The start menu's scroll bar (OUT.png.scroll: the bar, then its thumb; device pixels) as XP
-    draws it, SCROLL_W wide: ScrollBar.LowerTrackVert, and over it ThumbBtnVert (normal) with
-    GripperVert centred (not compared when the thumb's length is odd: St then centres it half a pixel
-    off XP's place). Exact but in the thumb's stretched middle rows (a 3-row texture St
-    stretches smoothly: within THUMB_TOLERANCE; at 2x so is its bottom end, sampled half a device
-    pixel off, and a thumb a half pixel long has it drawn at the half pixel, blurred, not compared)."""
-    g = [tuple(int(v) for v in f.replace("+", ",").replace("x", ",").split(",")) for f in open(shot_path + ".scroll").read().split()]
-    if len(g) < 2:
+    """The start menu's scroll bar (OUT.png.scroll: the bar, its thumb, the thumb's unrounded length;
+    device pixels) as XP draws it, SCROLL_W wide: ScrollBar.LowerTrackVert, and over it ThumbBtnVert
+    (normal) with GripperVert centred. Cinnamon's thumb is the visible part of the list, so its
+    length has a fraction set by the installed apps, and St draws its bottom end (SizingMargins and a
+    row: the picture's slice) and the gripper (exactly centred, so also half a pixel off XP's place
+    when the length is odd) that fraction off the pixels: each row there is the blend of the two it
+    lies between, within a level (exact without a fraction). The stretched middle, a 3-row texture St
+    stretches smoothly, and the texture's row in each end are within THUMB_TOLERANCE."""
+    fields = open(shot_path + ".scroll").read().split()
+    if len(fields) < 3:
         return [report(False, "start menu scroll bar: not shown")]
-    (bx, by, bw, bh), (tx, ty, tw, tht) = g[0], g[1]
-    w, h, t0, tl = bw // SCALE, bh // SCALE, (ty - by) // SCALE, tht // SCALE
-    out = [report(w == gc.SCROLL_W and tw == bw, f"start menu scroll bar {w}x{h} (want {gc.SCROLL_W} wide), thumb {tw // SCALE}x{tl} at {t0}")]
+    (bx, by, bw, bh), (_, ty, tw, tht) = (stcheck.geo(f) for f in fields[:2])
+    length = float(fields[2])
     S = SCALE
-    big = lambda im: im.resize((im.width * S, im.height * S), Image.NEAREST)  # noqa: E731
-    # in device pixels: the shaft; the thumb's ends (SizingMargins and a row: the picture's slices) at
-    # its top and bottom edges (its length may be a half pixel at 2x); its middle within THUMB_TOLERANCE
-    ref = big(th.draw("scrollbar", "lowertrackvert", 1, (w, h)).convert("RGBA"))
-    thumb = big(th.draw("scrollbar", "thumbbtnvert", 1, (w, tl)))
-    m = 6 * S   # the picture's slices (SizingMargins and a row of the texture)
-    tol = {}
-    ref.alpha_composite(thumb.crop((0, 0, w * S, m)), (0, ty - by))
-    ref.alpha_composite(thumb.crop((0, thumb.height - m, w * S, thumb.height)), (0, ty - by + tht - m))
-    mid = thumb.crop((0, m, w * S, m + 1)).resize((w * S, tht - 2 * m), Image.NEAREST)
-    ref.alpha_composite(mid, (0, ty - by + m))
-    for yy in list(range(ty - by + m - S, ty - by + tht - m + S)):   # the middle, and the texture row each slice takes
-        tol[yy] = THUMB_TOLERANCE
-    if S > 1:   # St samples the bottom end half a device pixel off: every other row blends with the next
-        for yy in range(ty - by + tht - m, ty - by + tht):
-            tol[yy] = THUMB_TOLERANCE
-    if tht % S:   # a length of half a pixel: St draws the bottom end at the half pixel, blurred
-        for yy in range(ty - by + tht - m, ty - by + tht):
-            tol[yy] = 255
-    if tht % (2 * S) == 0:   # the gripper, where XP centres it (St draws it half a pixel off when the length is odd)
-        grip = big(th._source("scrollbar", "grippervert", None, 1))
-        gy = ty - by + -(-(tht - grip.height) // 2)
-        ref.alpha_composite(grip, ((w * S - grip.width + S) // 2, gy))   # XP rounds up: (17 - 8 + 1) / 2
-        gm = big(th._source("scrollbar", "grippervert", None, 1)).getchannel("A")
-    else:
-        gy = None
+    w, h = bw // S, bh // S
+    out = [report(w == gc.SCROLL_W and tw == bw, f"start menu scroll bar {w}x{h} (want {gc.SCROLL_W} wide), "
+                  f"thumb {tw // S} wide, {length:.2f} device px long at {(ty - by) // S}")]
+    big = lambda im: im.convert("RGBA").resize((im.width * S, im.height * S), Image.NEAREST)  # noqa: E731
+    track = big(th.draw("scrollbar", "lowertrackvert", 1, (w, h)))
+    thumb = big(th.draw("scrollbar", "thumbbtnvert", 1, (w, -(-tht // S))))
+    grip = big(th._source("scrollbar", "grippervert", None, 1))
+    m = 6 * S                                # an end's rows
+    end = length - m                         # where the bottom end starts
+    grip_y = (length - grip.height) / 2
+    grip_x = (w * S - grip.width + S) // 2   # XP rounds up: (17 - 8 + 1) / 2
+    blended = 0 if length == tht else 1
     bad = n = worst = 0
     for yy in range(h * S):
-        for xx in range(w * S):
-            p = ref.getpixel((xx, yy))
-            in_grip = gy is not None and gy <= yy < gy + gm.height and 0 <= xx - (w * S - gm.width + S) // 2 < gm.width \
-                and gm.getpixel((xx - (w * S - gm.width + S) // 2, yy - gy))
-            if gy is None and ty - by + (tht - 8 * S) // 2 - S <= yy < ty - by + (tht + 8 * S) // 2 + S and 5 * S <= xx < 13 * S:
-                continue
-            e = max(abs(a - b) for a, b in zip(p[:3], shot.getpixel((bx + xx, by + yy))[:3]))
+        row = [[*p[:3], 1] for p in sample_row(track, yy)]
+        y, tol = yy - (ty - by), 0
+        if 0 <= y < tht:
+            layers = []
+            if y < m:
+                layers.append((0, sample_row(thumb, y)))
+                tol = THUMB_TOLERANCE if y >= m - S else 0
+            elif y + 0.5 < end:
+                layers.append((0, sample_row(thumb, m)))
+                tol = THUMB_TOLERANCE
+            else:
+                layers.append((0, sample_row(thumb, thumb.height - m + y - end)))
+                tol = THUMB_TOLERANCE if y < end + S else blended
+            tols = [tol] * bw
+            if grip_y <= y + 0.5 < grip_y + grip.height:
+                g = sample_row(grip, y - grip_y)
+                layers.append((grip_x, g))
+                for k, p in enumerate(g):
+                    if p[3] == 1:            # opaque: no texture shows through
+                        tols[grip_x + k] = 0 if grip_y == int(grip_y) else 1
+            for x0, pixels in layers:
+                for k, p in enumerate(pixels):
+                    row[x0 + k] = [c + (1 - p[3]) * d for c, d in zip(p[:3], row[x0 + k])] + [1]
+        else:
+            tols = [0] * bw
+        for xx in range(bw):
+            e = max(abs(round(a) - b) for a, b in zip(row[xx][:3], shot.getpixel((bx + xx, by + yy))[:3]))
             n += 1
-            bad += e > (0 if in_grip else tol.get(yy, 0))
+            bad += e > tols[xx]
             worst = max(worst, e)
     out.append(report(bad == 0, f"start menu scroll bar: {bad} of {n} px differ (the thumb's middle within {THUMB_TOLERANCE}), max {worst}"))
     return out

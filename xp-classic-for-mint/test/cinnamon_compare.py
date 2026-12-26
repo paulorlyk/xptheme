@@ -253,7 +253,7 @@ def menu(shot, shot_path):
     out.append(report(line == (c("ButtonShadow"), c("ButtonHilight")), f"sidebar's right line {line} (want ButtonShadow, ButtonHilight)"))
     places = [at(shot, x0 + w - 3, y0 + gc.MENU_HEAD_H + k) for k in range(0, 30)]
     out.append(report(all(p == c("Menu") for p in places), f"start menu places beside the edge: {sum(p != c('Menu') for p in places)} of 30 px not Menu"))
-    g = [geo(f) for f in open(shot_path + ".scroll").read().split()]
+    g = [geo(f) for f in open(shot_path + ".scroll").read().split()[:2]]
     if len(g) < 2:
         return out + [report(False, "start menu scroll bar: not shown")]
     (bx, by, bwd, bh), (tx, ty, tw, th) = g[0], g[1]

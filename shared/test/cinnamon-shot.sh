@@ -342,8 +342,8 @@ import -window root "$OUT"
 # the start menu's sidebar and main box (menu-open), device pixels: x,y+width x height each
 [ "$STATE" != menu-open ] || eval_js 'find("appmenu-sidebar").concat(find("appmenu-main-box")).map(a => { let [x, y] = a.get_transformed_position(); return Math.round(x) + "," + Math.round(y) + "+" + a.width + "x" + a.height; }).join(" ")' \
   | sed "s/^(true, '\"//; s/\"')\$//" > "$OUT.menu"
-# its scroll bar and thumb (menu-open), device pixels: x,y+width x height each
-[ "$STATE" != menu-open ] || eval_js 'let r = []; (function w(a) { if (((a instanceof imports.gi.St.ScrollBar && a.vertical) || a.get_name() == "vhandle") && a.visible && a.width > 0 && a.get_paint_visibility()) { let [x, y] = a.get_transformed_position(); r.push(Math.round(x) + "," + Math.round(y) + "+" + Math.round(a.width) + "x" + Math.round(a.height)); } for (let c of a.get_children()) w(c); })(find("appmenu-background")[0]); r.join(" ")' \
+# its scroll bar and thumb (menu-open), device pixels: x,y+width x height each, then the thumb's unrounded length
+[ "$STATE" != menu-open ] || eval_js 'let r = [], len = []; (function w(a) { if (((a instanceof imports.gi.St.ScrollBar && a.vertical) || a.get_name() == "vhandle") && a.visible && a.width > 0 && a.get_paint_visibility()) { let [x, y] = a.get_transformed_position(); r.push(Math.round(x) + "," + Math.round(y) + "+" + Math.round(a.width) + "x" + Math.round(a.height)); if (a.get_name() == "vhandle") len.push(a.height); } for (let c of a.get_children()) w(c); })(find("appmenu-background")[0]); r.slice(0, 2).concat(len[0]).join(" ")' \
   | sed "s/^(true, '\"//; s/\"')\$//" > "$OUT.scroll"
 # a dialog's frame, its title's text width and its buttons (dialog, run-dialog), device pixels:
 # x,y+width x height, the text width, then each button's x,y+width x height (* when focused or the
