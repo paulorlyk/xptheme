@@ -16,7 +16,8 @@ Checks, on the bottom 30 rows (the panel):
   - the window buttons from x 158, 160 wide: TaskBand::Toolbar.Button over the taskbar,
     exactly, outside the icon and title (which must stop 8px before the edge, though the
     second's is too long); the first normal (or FlashButton when it asks for
-    attention), the second, focused, pressed (3);
+    attention), the second, focused, pressed (3); dragged, the same where it is held, and the
+    window list no taller than the panel;
   - the tray: TrayNotify.Background drawn wide (gen_cinnamon), exactly from its left edge to
     the screen's, outside the icons and clock.
 """
@@ -617,11 +618,16 @@ def main():
     first = over_bar(th, th.draw("taskband", "flashbutton", 1, (gc.TASK_W, H)) if state == "attention"
                      else th.draw("taskband::toolbar", "button", 1, (gc.TASK_W, H)))
     second = over_bar(th, th.draw("taskband::toolbar", "button", 3, (gc.TASK_W, H)))
+    x1 = None if x0 is None else x0 + gc.TASK_W
+    if state == "drag":
+        reports, held = stcheck.drag(shot_path, H * SCALE)
+        results += reports
+        x1 = held[0] // SCALE
     tints = [None, None]
     if state == "progress":   # Cinnamon's overlay clipped at each window's progress (cinnamon-shot.sh's), at whole pixels here
         (first, tints[0]), (second, tints[1]) = (progress_tint(th, ref, gc.TASK_W * p // 100) for ref, p in ((first, 40), (second, 70)))
     for (name, ref, x), tint in zip(() if x0 is None else (("first window button" + (" (attention)" if state == "attention" else ""), first, x0),
-                                    ("focused window button", second, x0 + gc.TASK_W)), tints):
+                                    ("focused window button" + (" (dragged)" if state == "drag" else ""), second, x1)), tints):
         # the title area ends TASK_TEXT_RIGHT before the edge: a cut title (the second's) mustn't reach past it
         text = (gc.TASK_ICON_X - 2 - gc.TASK_SHIFT, 4, gc.TASK_W - (gc.TASK_TEXT_RIGHT - gc.TASK_SHIFT), 26)
         bad, worst, n = compare(shot, ref, x, top, text)

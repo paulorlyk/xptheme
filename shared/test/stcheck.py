@@ -48,6 +48,18 @@ def inside_edge(fields, edge):
     return [report(ok, f"switcher items' rows {top}..{bottom} inside the list's edge ({ly + edge}..{ly + lh - edge})")]
 
 
+def drag(shot_path, height):
+    """A window button being dragged (OUT.png.drag): the window list and all in it `height` device
+    pixels tall, the panel's. Cinnamon gives the drag's placeholder the hidden button's natural height,
+    the panel's plus the button's vertical padding: taller, it pushes the buttons past the screen's
+    edge. Returns the reports and the dragged picture's place."""
+    fields = open(shot_path + ".drag").read().split()
+    names = ("dragged picture", "window list", "other button", "placeholder", "dragged button")
+    tall = {name: geo(f)[3] for name, f in zip(names, fields)}
+    ok = len(fields) == len(names) and set(tall.values()) == {height}
+    return [report(ok, f"heights during a drag {tall} (want {height}, the panel's)")], geo(fields[0])
+
+
 def report(ok, text):
     print(("ok   " if ok else "FAIL ") + text)
     return ok

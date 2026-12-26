@@ -3,7 +3,7 @@
 # window list, tray, clock), two windows, the second focused, its title cut, and two tray icons;
 # screenshot the screen. Each theme's test/cinnamon-shot.sh calls it with THEME_DIR (the built
 # theme) and PANEL_H (the panel height its README asks for).
-# usage: THEME_DIR=DIR [PANEL_H=30] [MENU_ICON=18] [SCALE=2] cinnamon-shot.sh OUT.png [STATE]   STATE: normal (default) | hover-start | hover-launcher | crowded | menu-open | attention | dialog | run-dialog | end-session | password-dialog | lock-screen (Cinnamon 6.8+) | restart-osd | alt-tab | panel-menu | tooltip | notification | volume-osd | badge | calendar | menu-slider | workspace-osd | resize-popup | menu-checks | sound-devices | sound-player | audio-chooser (Cinnamon 6.6) | calendar-events | progress | alt-tab-STYLE | crowded-alt-tab
+# usage: THEME_DIR=DIR [PANEL_H=30] [MENU_ICON=18] [SCALE=2] cinnamon-shot.sh OUT.png [STATE]   STATE: normal (default) | hover-start | hover-launcher | crowded | drag | menu-open | attention | dialog | run-dialog | end-session | password-dialog | lock-screen (Cinnamon 6.8+) | restart-osd | alt-tab | panel-menu | tooltip | notification | volume-osd | badge | calendar | menu-slider | workspace-osd | resize-popup | menu-checks | sound-devices | sound-player | audio-chooser (Cinnamon 6.6) | calendar-events | progress | alt-tab-STYLE | crowded-alt-tab
 #   (alt-tab-STYLE: Alt-Tab in another switcher style, + written -: icons, thumbnails, icons-preview, preview, coverflow, timeline)
 # SCALE (1, 2 or 3): Cinnamon's UI scale, on a SCREEN (default 1024x768, logical pixels) x SCALE screen; other
 #   sizes only for crowded-alt-tab (the other states click at 1024x768 places). WINDOWS: crowded-alt-tab's windows (30).
@@ -159,6 +159,8 @@ open_menu() {   # x y button (device pixels): click there until a menu is open. 
     for _ in $(seq 20); do [ "$(eval_js 'find("popup-menu-content").some(m => m.get_paint_visibility())')" = "(true, 'true')" ] && return; sleep 0.05; done
   done
 }
+# the picture of a dragged window button: a clone of it on the stage's UI group
+DRAGGED='let d = imports.ui.main.uiGroup.get_children().filter(a => a instanceof imports.gi.Clutter.Clone && a.source == global._xpDrag)'
 case "$STATE" in
   hover-start) hover ;;
   hover-launcher)   # the second Quick Launch button
@@ -175,6 +177,18 @@ w = Gtk.Window(title=sys.argv[1]); w.set_default_size(300, 200); w.set_icon_name
     done
     wait_js 'items().length == 8 && items()[7].has_style_pseudo_class("focus")' "8 windows"
     xdotool mousemove $((600 * SCALE)) $((300 * SCALE)) ;;
+  drag)   # the focused window's button dragged 200px right, onto the bare taskbar, and held there
+    set -- $(at 'items()[1]')
+    for _ in $(seq 50); do
+      xdotool mousemove $(($1 - 5 * SCALE)) $(($2 - 2 * SCALE)) mousemove $1 $2
+      [ "$(eval_js 'items()[1].has_style_pseudo_class("hover")')" = "(true, 'true')" ] && break; sleep 0.05
+    done
+    eval_js 'global._xpDrag = items()[1]; global._xpDragX = global._xpDrag.get_transformed_position()[0]; true' >/dev/null
+    # begun inside the button: begun outside it, Cinnamon centres the picture on the pointer, maybe at a half pixel
+    xdotool mousedown 1 mousemove $(($1 + 20 * SCALE)) $2
+    wait_js "$DRAGGED; d.length == 1" "the drag's start"
+    xdotool mousemove $(($1 + 220 * SCALE)) $2
+    wait_js "$DRAGGED"'; d.length == 1 && Math.round(d[0].x - global._xpDragX) == '$((200 * SCALE))' && !global._xpDrag.visible && find("drag-placeholder").length == 1' "the drag" ;;
   menu-open) hover; xdotool click 1
     wait_js 'find("menu-cinnamon-org-applet")[0].has_style_pseudo_class("checked")' "the menu" ;;
   attention)   # through Muffin itself; the window list flashes it 5 times and ends lit
@@ -367,6 +381,11 @@ esac
 case "$STATE" in menu-slider)   # the slider: x,y+width x height (device pixels), its value
   eval_js 'let a = find("popup-slider-menu-item").filter(s => s.get_paint_visibility())[0]; let [x, y] = a.get_transformed_position(); Math.round(x) + "," + Math.round(y) + "+" + Math.round(a.width) + "x" + Math.round(a.height) + " " + global._xpSlider._value' \
     | sed "s/^(true, '\"//; s/\"')\$//" > "$OUT.slider" ;;
+esac
+case "$STATE" in drag)   # the dragged picture, the window list, the other button, the placeholder, the hidden dragged
+  # button: x,y+width x height each (device pixels)
+  eval_js "$DRAGGED"'; [d[0], find("window-list-box")[0], items()[0], find("drag-placeholder")[0], global._xpDrag].map(a => { let [x, y] = a.get_transformed_position(); return Math.round(x) + "," + Math.round(y) + "+" + Math.round(a.width) + "x" + Math.round(a.height); }).join(" ")' \
+    | sed "s/^(true, '\"//; s/\"')\$//" > "$OUT.drag" ;;
 esac
 case "$STATE" in badge)   # the first button's badge: x,y+width x height (device pixels), its label's padding
   eval_js 'let w = windowList()._windows[0]; let b = w.notificationsBadge; let n = w.notificationsBadgeLabel.get_theme_node(); let [x, y] = b.get_transformed_position(); Math.round(x) + "," + Math.round(y) + "+" + Math.round(b.width) + "x" + Math.round(b.height) + " " + [0, 1, 2, 3].map(s => n.get_padding(s)).join(",")' \

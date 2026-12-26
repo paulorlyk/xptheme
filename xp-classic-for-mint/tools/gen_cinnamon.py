@@ -327,15 +327,19 @@ def css(sch):
            "/* window list buttons: push buttons; the focused window's pressed in over the checkerboard, its title bold */",
            ".window-list-box { padding: 0; spacing: 0; }",
            f"{wl}, {wl}.bottom {{ {task('task-normal')} border-width: 0; background-color: transparent; "
-           f"color: {sy('ButtonText')}; padding: {BUTTON_Y - BOTTOM}px {task_right}px 0 {TASK_ICON_X}px; "
+           f"color: {sy('ButtonText')}; padding: 0 {task_right}px 0 {TASK_ICON_X}px; "
            f"spacing: {TASK_TEXT_GAP}px; font-weight: normal; }}",
            f"{wl}.bottom StLabel {{ padding-left: 0; padding-right: {title_right}px; }}",
+           # (padding on the box would make it taller than the panel while one is dragged; the icon's
+           # Slicer ignores top padding)
+           f"{wl} > StBin, {wl} > StLabel {{ margin-top: {BUTTON_Y - BOTTOM}px; }}",
            f"{wl}.bottom .grouped-window-list-notifications-badge-label {{ padding: 0; }}",
            f"{wl}:hover {{ {task('task-normal')} background-color: transparent; }}",
            # pressed in: the icon and title 1px right and down (padding on the box would widen it)
            f"{wl}:focus, {wl}:focus:hover {{ {task('task-pressed')} background-color: transparent; "
-           f"padding-top: {BUTTON_Y - BOTTOM + 2}px; font-weight: bold; }}",
+           f"font-weight: bold; }}",
            f"{wl}:focus > StBin {{ padding-left: 1px; }}",
+           f"{wl}:focus > StBin, {wl}:focus > StLabel {{ margin-top: {BUTTON_Y - BOTTOM + 2}px; }}",
            f"{wl}.bottom.window-list-item-demands-attention, {wl}.bottom.window-list-item-demands-attention:hover {{ "
            f"{task('task-flash')} background-color: transparent; color: {sy('HilightText')}; }}",
            "",

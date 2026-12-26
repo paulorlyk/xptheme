@@ -14,7 +14,8 @@ round a uniform face, which St stretches exactly, so every check is exact; the p
   - two Quick Launch buttons: the bare taskbar, or (the second, hovered) a thin raised edge;
   - the window buttons (OUT.png.items): push buttons TASK_W - TASK_GAP wide, the focused one
     pressed in over the checkerboard, one asking for attention a flat Hilight block; the title stops
-    TASK_TEXT_RIGHT before the picture's edge. Crowded, the narrower unfocused ones (the focused
+    TASK_TEXT_RIGHT before the picture's edge. Dragged, the focused one the same where it is held, and
+    the window list no taller than the panel. Crowded, the narrower unfocused ones (the focused
     one's checkerboard is drawn at TASK_W and St scales it, not compared);
   - the tray: a thin sunken box ending TRAY_RIGHT from the screen edge.
 The popups and dialogs: their edges and faces at the places the shot script wrote.
@@ -171,6 +172,10 @@ def panel(shot, state, shot_path):
     first = q0 + 2 * gc.QUICK_W + gc.QUICK_GAP[1]
     x_first = round(float(items[0].split("+")[0])) // SCALE if items else None
     out.append(report(x_first == first, f"first window button at x {x_first} (want {first})"))
+    if state == "drag":   # the dragged button's picture, as the focused one
+        reports, held = stcheck.drag(shot_path, H * SCALE)
+        out += reports
+        items.append(f"{held[0]}+{held[2]}*")
     for k, item in enumerate(items):
         xi, wi = (round(float(v)) for v in item.rstrip("*").split("+"))
         focused = item.endswith("*")

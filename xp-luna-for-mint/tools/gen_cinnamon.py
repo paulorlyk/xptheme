@@ -402,9 +402,11 @@ def css(th):
            # and the padding put the digit left of the circle
            f"{wl}.bottom .grouped-window-list-notifications-badge-label {{ padding: 0; }}",
            f"{wl}:hover {{ {task('task-hot', task_l, task_r)} background-color: transparent; }}",
-           # pressed, the icon and title move 1px right and down; padding on the box would widen it
-           f"{wl}:focus {{ {task('task-pressed', task_l, task_r)} background-color: transparent; padding-top: 1px; }}",
+           # pressed, the icon and title move 1px right and down; padding on the box would widen it, and
+           # make it taller than the panel while one is dragged (margins: the icon's Slicer ignores top padding)
+           f"{wl}:focus {{ {task('task-pressed', task_l, task_r)} background-color: transparent; }}",
            f"{wl}:focus > StBin {{ padding-left: 1px; }}",
+           f"{wl}:focus > StBin, {wl}:focus > StLabel {{ margin-top: 1px; }}",
            f"{wl}:focus:hover {{ {task('task-hotpressed', task_l, task_r)} }}",
            f"{wl}.bottom.window-list-item-demands-attention, {wl}.bottom.window-list-item-demands-attention:hover {{ "
            f"{task('task-flash', flash_l, flash_r)} background-color: transparent; }}",
