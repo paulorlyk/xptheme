@@ -3,7 +3,7 @@
 # window list, tray, clock), two windows, the second focused, its title cut, and two tray icons;
 # screenshot the screen. Each theme's test/cinnamon-shot.sh calls it with THEME_DIR (the built
 # theme) and PANEL_H (the panel height its README asks for).
-# usage: THEME_DIR=DIR [PANEL_H=30] [MENU_ICON=18] [SCALE=2] cinnamon-shot.sh OUT.png [STATE]   STATE: normal (default) | hover-start | hover-launcher | crowded | menu-open | attention | dialog | run-dialog | end-session | password-dialog | restart-osd | alt-tab | panel-menu | tooltip | notification | volume-osd | badge | calendar | menu-slider | workspace-osd | resize-popup | menu-checks | sound-devices | sound-player | audio-chooser | calendar-events | progress | alt-tab-STYLE | crowded-alt-tab
+# usage: THEME_DIR=DIR [PANEL_H=30] [MENU_ICON=18] [SCALE=2] cinnamon-shot.sh OUT.png [STATE]   STATE: normal (default) | hover-start | hover-launcher | crowded | menu-open | attention | dialog | run-dialog | end-session | password-dialog | lock-screen (Cinnamon 6.8+) | restart-osd | alt-tab | panel-menu | tooltip | notification | volume-osd | badge | calendar | menu-slider | workspace-osd | resize-popup | menu-checks | sound-devices | sound-player | audio-chooser | calendar-events | progress | alt-tab-STYLE | crowded-alt-tab
 #   (alt-tab-STYLE: Alt-Tab in another switcher style, + written -: icons, thumbnails, icons-preview, preview, coverflow, timeline)
 # SCALE (1, 2 or 3): Cinnamon's UI scale, on a SCREEN (default 1024x768, logical pixels) x SCALE screen; other
 #   sizes only for crowded-alt-tab (the other states click at 1024x768 places). WINDOWS: crowded-alt-tab's windows (30).
@@ -231,6 +231,15 @@ w = Gtk.Window(title=sys.argv[1]); w.set_default_size(300, 200); w.set_icon_name
     xdotool mousemove $((600 * SCALE)) $((100 * SCALE))
     eval_js 'let o = global._xpOsd = new imports.ui.modalDialog.InfoOSD("Restarting Cinnamon..."); o.actor.add_style_class_name("restart-osd"); o.show(); true' >/dev/null
     wait_js 'global._xpOsd.actor.opacity == 255' "the message" ;;
+  lock-screen)   # Cinnamon 6.8's own lock screen (the internal screensaver, its default), woken: the unlock
+    # dialog, with a user picture (a plain tile: the session's user has none; AccountsService's isn't asked)
+    # and a name; PAM isn't asked (the dialog would close if its helper failed), its prompt and an error are given by hand.
+    [ "$(eval_js '!!imports.ui.screensaver')" = "(true, 'true')" ] || { echo "cinnamon-shot: lock-screen needs Cinnamon 6.8 or later" >&2; exit 1; }
+    convert -size 96x96 gradient:'#3070c0-#c0e0a0' "$HOME/face.png"
+    eval_js 'let s = find("screen-shield")[0]; s._dialog.initializePam = () => true; s.lock(true); true' >/dev/null
+    wait_js 'find("screen-shield")[0].isLocked()' "the lock"
+    eval_js "let s = find(\"screen-shield\")[0], u = s._dialog._userWidget; u._avatar._user = { get_icon_file: () => \"$HOME/face.png\" }; u._avatar.update(); u._label.text = \"Test User\"; s.showUnlockDialog(); s._dialog._onAuthPrompt(null, \"Password:\"); s._dialog._onAuthError(null, \"Incorrect password\"); true" >/dev/null
+    wait_js 'let d = find("screen-shield")[0]._dialog; d.visible && d.opacity == 255' "the unlock dialog" ;;
   dialog|run-dialog|end-session|password-dialog|audio-chooser)   # Cinnamon's own modal dialogs: a confirmation (as when emptying the
     # trash), the Run dialog, the shut-down dialog (filled in here as cinnamon-session would)
     xdotool mousemove $((600 * SCALE)) $((100 * SCALE))

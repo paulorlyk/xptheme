@@ -364,6 +364,26 @@ def css(sch):
     return "\n".join(out)
 
 
+def lock_css(text, frame, field_text, inner):
+    """Cinnamon 6.8's lock screen (its internal screensaver): the unlock dialog is a .prompt-dialog in
+    .screen-shield, whose rules (no padding, 34em wide, a 128px picture, white text, a translucent
+    field) outrank the dialogs' one-class ones. It is drawn as the password dialog: the user's picture
+    in its ButtonShadow line, the name bold in ButtonText, XP's text field. It has no buttons, so the
+    content box has no bottom margin, and the dialog is inset equally all round."""
+    s = ".screen-shield .dialog.prompt-dialog"
+    entry = ".screen-shield .prompt-dialog-password-entry"
+    return [
+        f"{s} {{ width: {inner}px; padding: {2 * DIALOG_PAD}px {DIALOG_PAD}px; spacing: 0; }}",
+        f"{s} .dialog-content-box {{ margin-bottom: 0; }}",
+        f"{s} .user-icon, {s} .user-icon.user-avatar {{ icon-size: 64px; border: 1px solid {frame}; "
+        "border-radius: 0; box-shadow: none; }",
+        f"{s} .user-widget-label {{ color: {text}; font-weight: bold; font-size: 1em; margin-bottom: 0; }}",
+        f"{entry}, {entry}:focus {{ width: {PASSWORD_W}px; background-color: transparent; color: {field_text}; }}",
+        f"{s} .prompt-dialog-info-label, {s} .prompt-dialog-error-label {{ color: {text}; text-align: center; "
+        f"font-size: 1em; padding: 0; border: 0; border-radius: 0; background-color: transparent; }}",
+    ]
+
+
 def dialog_css(sch):
     """Cinnamon's modal dialogs (confirmations, Run, authentication, log-out) as XP dialog windows
     with no caption: a fixed-size window's frame all round, ButtonFace with ButtonText, the title
@@ -423,6 +443,7 @@ def dialog_css(sch):
         f"background-color: {sy('Hilight')}; color: {sy('HilightText')}; }}",
         f".prompt-dialog .user-icon, .prompt-dialog .user-icon.user-avatar {{ border: 1px solid {sy('ButtonShadow')}; "
         "border-radius: 0; box-shadow: none; }",
+        *lock_css(text, sy('ButtonShadow'), sy('WindowText'), inner),
         f"{kinds('')} {{ {button('normal')} background-color: transparent; box-shadow: none; border-radius: 0; "
         f"color: {text}; text-shadow: none; font-weight: normal; padding: 0 4px; height: {BUTTON_HEIGHT}px; min-width: {BUTTON_WIDTH - 8}px; }}",
         f"{kinds(':hover')} {{ {button('normal')} background-color: transparent; color: {text}; }}",

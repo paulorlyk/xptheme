@@ -484,6 +484,26 @@ def end_buttons(eb):
     ]
 
 
+def lock_css(text, edit, avatar_tile, inner):
+    """Cinnamon 6.8's lock screen (its internal screensaver): the unlock dialog is a .prompt-dialog in
+    .screen-shield, whose rules (no padding, 34em wide, a 128px picture, white text, a translucent
+    field) outrank the dialogs' one-class ones. It is drawn as the password dialog: the user's picture
+    on UserPicture's tile, the name bold in the dialog's text, XP's text field. It has no buttons, so
+    the content box has no bottom margin, and the dialog is inset equally all round."""
+    s = ".screen-shield .dialog.prompt-dialog"
+    entry = ".screen-shield .prompt-dialog-password-entry"
+    return [
+        f"{s} {{ width: {inner}px; padding: {2 * DIALOG_PAD}px {DIALOG_PAD}px; spacing: 0; }}",
+        f"{s} .dialog-content-box {{ margin-bottom: 0; }}",
+        f"{s} .user-icon, {s} .user-icon.user-avatar {{ icon-size: 64px; border: 2px solid {avatar_tile}; "
+        f"border-radius: 5px; background-color: {avatar_tile}; box-shadow: 2px 2px 3px rgba(0, 0, 0, 0.3); }}",
+        f"{s} .user-widget-label {{ color: {text}; font-weight: bold; font-size: 1em; margin-bottom: 0; }}",
+        f"{entry}, {entry}:focus {{ width: {PASSWORD_W}px; background-color: white; color: black; border: 1px solid {edit}; }}",
+        f"{s} .prompt-dialog-info-label, {s} .prompt-dialog-error-label {{ color: {text}; text-align: center; "
+        f"font-size: 1em; padding: 0; border: 0; border-radius: 0; background-color: transparent; }}",
+    ]
+
+
 def dialog_css(th):
     """Cinnamon's modal dialogs (confirmations, Run, authentication) as XP dialog windows with no
     caption or frame: the applet menus' 2px raised edge (menu-edge.svg) round XP's window colour (Btnface), the title bold in the body, XP's push buttons. The log-out and shut-down
@@ -549,6 +569,7 @@ def dialog_css(th):
         # its picture as the start menu's (UserPicture's tile)
         f".prompt-dialog .user-icon, .prompt-dialog .user-icon.user-avatar {{ border: 2px solid {avatar_tile}; "
         f"border-radius: 5px; background-color: {avatar_tile}; box-shadow: 2px 2px 3px rgba(0, 0, 0, 0.3); }}",
+        *lock_css(places_text, edit, avatar_tile, inner),
         # the log-out and shut-down dialog has 2 to 5 buttons (CSS can't count them): Cinnamon spreads them
         # ... and is drawn as XP's Turn Off dialog (END_HEAD): the title in the dark header, white text on
         # the gradient, the buttons on the dark footer
