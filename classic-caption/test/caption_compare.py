@@ -40,10 +40,6 @@ ICON = 16
 ICON_FILE = "/usr/share/icons/mate/16x16/apps/accessories-text-editor.png"   # caption-shot.sh's
 SHADOW = 1     # Luna's active title has a 1px 1px text-shadow (gen_css): its ink reaches 1px further
 
-if (ROOT / "build/borders").exists() and (ROOT / "build/borders").read_text().strip() == "none":
-    print("skipped: a --no-borders build (XP's places are measured with the frame)")
-    sys.exit(0)
-
 if LUNA:
     sys.path.insert(0, str(ROOT / "test"))
     import xpref  # noqa: E402

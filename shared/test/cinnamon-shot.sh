@@ -3,7 +3,7 @@
 # window list, tray, clock), two windows, the second focused, its title cut, and two tray icons;
 # screenshot the screen. Each theme's test/cinnamon-shot.sh calls it with THEME_DIR (the built
 # theme) and PANEL_H (the panel height its README asks for).
-# usage: THEME_DIR=DIR [PANEL_H=30] [MENU_ICON=18] [SCALE=2] cinnamon-shot.sh OUT.png [STATE]   STATE: normal (default) | hover-start | hover-launcher | crowded | menu-open | attention | dialog | run-dialog | end-session | password-dialog | lock-screen (Cinnamon 6.8+) | restart-osd | alt-tab | panel-menu | tooltip | notification | volume-osd | badge | calendar | menu-slider | workspace-osd | resize-popup | menu-checks | sound-devices | sound-player | audio-chooser | calendar-events | progress | alt-tab-STYLE | crowded-alt-tab
+# usage: THEME_DIR=DIR [PANEL_H=30] [MENU_ICON=18] [SCALE=2] cinnamon-shot.sh OUT.png [STATE]   STATE: normal (default) | hover-start | hover-launcher | crowded | menu-open | attention | dialog | run-dialog | end-session | password-dialog | lock-screen (Cinnamon 6.8+) | restart-osd | alt-tab | panel-menu | tooltip | notification | volume-osd | badge | calendar | menu-slider | workspace-osd | resize-popup | menu-checks | sound-devices | sound-player | audio-chooser (Cinnamon 6.6) | calendar-events | progress | alt-tab-STYLE | crowded-alt-tab
 #   (alt-tab-STYLE: Alt-Tab in another switcher style, + written -: icons, thumbnails, icons-preview, preview, coverflow, timeline)
 # SCALE (1, 2 or 3): Cinnamon's UI scale, on a SCREEN (default 1024x768, logical pixels) x SCALE screen; other
 #   sizes only for crowded-alt-tab (the other states click at 1024x768 places). WINDOWS: crowded-alt-tab's windows (30).
@@ -49,11 +49,13 @@ spice window-list@cinnamon.org 1   # its default button width, 150 + the 10px pa
 dbus-send --system --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.GetId >/dev/null 2>&1 \
   || { sudo mkdir -p /run/dbus; sudo rm -f /run/dbus/pid /run/dbus/system_bus_socket; sudo dbus-daemon --system --fork; }
 
-DISP=:94
 SCREEN=${SCREEN:-1024x768}
-Xvfb $DISP -screen 0 $((${SCREEN%x*} * SCALE))x$((${SCREEN#*x} * SCALE))x24 +extension GLX >/dev/null 2>&1 &
+# a free display, so shots can run side by side: Xvfb picks it and writes its number once it listens
+Xvfb -displayfd 3 -screen 0 $((${SCREEN%x*} * SCALE))x$((${SCREEN#*x} * SCALE))x24 +extension GLX 3>"$HOMEDIR/display" >/dev/null 2>&1 &
 XVFB=$!
 trap 'kill $XVFB 2>/dev/null; rm -rf "$HOMEDIR"' EXIT
+for _ in $(seq 200); do [ -s "$HOMEDIR/display" ] && break; sleep 0.05; done
+DISP=:$(cat "$HOMEDIR/display")
 for _ in $(seq 100); do xdpyinfo -display $DISP >/dev/null 2>&1 && break; sleep 0.05; done
 export DISPLAY=$DISP HOME=$HOMEDIR XDG_CONFIG_HOME=$HOMEDIR/.config XDG_DATA_HOME=$HOMEDIR/.local/share \
        XDG_CACHE_HOME=$HOMEDIR/.cache LIBGL_ALWAYS_SOFTWARE=1 XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=X-Cinnamon \
@@ -66,6 +68,7 @@ cat > "$HOMEDIR/session.sh" <<'SESSION'
 FIND='function find(c) { let r = []; (function w(a) { if (a.has_style_class_name && a.has_style_class_name(c)) r.push(a); for (let ch of a.get_children()) w(ch); })(global.stage); return r; }
 function trayIcons() { let r = []; (function w(a) { if (a instanceof imports.gi.Cinnamon.TrayIcon && a.visible && a.opacity == 255) r.push(a); for (let ch of a.get_children()) w(ch); })(global.stage); return r.length; }
 function items() { return find("window-list-item-box").filter(a => a.visible); }
+function switcherItems() { /* Cinnamon 6.8 adds a hidden sliding highlight, also an item-box:selected */ return find("item-box").filter(b => b.visible); }
 function windowList() { return imports.ui.appletManager.getRunningInstancesForUuid("window-list@cinnamon.org")[0]; }
 function centre(a) { let [x, y] = a.get_transformed_position(); return Math.round(x + a.width / 2) + " " + Math.round(y + a.height / 2); }'
 eval_js() { gdbus call --session --dest org.Cinnamon --object-path /org/Cinnamon --method org.Cinnamon.Eval "$FIND
@@ -111,7 +114,9 @@ ICS
   # evolution-data-server's source registry and calendar factory (the applet waits for the factory's name)
   for n in Sources5 Calendar8; do
     gdbus call --session --dest org.gnome.evolution.dataserver.$n --object-path / --method org.freedesktop.DBus.Peer.Ping >/dev/null
-  done ;;
+  done
+  # Cinnamon 6.8 reads calendar events from Clockenstein unless told otherwise (6.6 has only EDS)
+  if gsettings range org.cinnamon calendar-backend >/dev/null 2>&1; then gsettings set org.cinnamon calendar-backend eds; fi ;;
 esac
 case "$STATE" in alt-tab-*) s=${STATE#alt-tab-}; gsettings set org.cinnamon alttab-switcher-style "${s//-/+}" ;; esac
 gsettings set org.cinnamon enabled-applets "[$APPLETS]"
@@ -121,6 +126,8 @@ gsettings set org.cinnamon development-tools true
 gsettings set org.cinnamon.desktop.interface clock-use-24h false
 cinnamon --replace > "$HOME/cinnamon.log" 2>&1 &
 wait_js 'find("menu-cinnamon-org-applet").length == 1 && find("launcher").length == 2 && find("window-list-box").length == 1 && find("calendar-cinnamon-org-applet").length == 1' "the panel"
+# start-up over (RUNNING): until then Cinnamon 6.8's start-up cover swallows every click and key
+wait_js 'let M = imports.ui.main; M.runState == M.RunState.RUNNING' "Cinnamon's start-up"
 n=0
 for t in "untitled - Paint" "Untitled - Notepad, a title too long for its button"; do
   python3 -c '
@@ -143,6 +150,14 @@ hover() {   # Cinnamon notices the pointer only once it moves over the panel
     for _ in 1 2 3 4; do [ "$(eval_js 'find("menu-cinnamon-org-applet")[0].has_style_pseudo_class("hover")')" = "(true, 'true')" ] && return; sleep 0.05; done
   done
   echo "cinnamon-shot: no hover" >&2; exit 1
+}
+open_menu() {   # x y button (device pixels): click there until a menu is open. Cinnamon 6.8 can close the
+  # session's first menu on the release of the click that opened it (Clutter's pointer actor left on the
+  # stage, outside the menu): then the next click opens it
+  for _ in 1 2 3 4 5; do
+    xdotool mousemove $(($1 - 2 * SCALE)) $(($2 - SCALE)) mousemove $1 $2 click $3
+    for _ in $(seq 20); do [ "$(eval_js 'find("popup-menu-content").some(m => m.get_paint_visibility())')" = "(true, 'true')" ] && return; sleep 0.05; done
+  done
 }
 case "$STATE" in
   hover-start) hover ;;
@@ -175,17 +190,17 @@ w = Gtk.Window(title=sys.argv[1]); w.set_default_size(300, 200); w.set_icon_name
     xprop -id "$(xdotool search --name '^Untitled - Notepad' | head -1)" -f _NET_WM_XAPP_PROGRESS 32c -set _NET_WM_XAPP_PROGRESS 70
     wait_js 'windowList()._windows.every(w => w.progressOverlay.visible)' "the progress" ;;
   calendar)   # the clock's popup (the calendar applet), opened by a click
-    xdotool mousemove $((990 * SCALE)) $((752 * SCALE)) mousemove $((992 * SCALE)) $((753 * SCALE)) click 1
+    open_menu $((992 * SCALE)) $((753 * SCALE)) 1
     wait_js 'find("calendar").some(c => c.get_paint_visibility()) && find("popup-menu-content").some(m => m.get_paint_visibility() && m.get_parent().opacity == 255)' "the calendar"
     xdotool mousemove $((600 * SCALE)) $((100 * SCALE)) ;;
   menu-slider)   # a slider in an applet menu (as the sound applet's volume): the panel menu with one added, at 60%
-    xdotool mousemove $((700 * SCALE)) $((752 * SCALE)) mousemove $((705 * SCALE)) $((753 * SCALE)) click 3
+    open_menu $((705 * SCALE)) $((753 * SCALE)) 3
     wait_js 'find("popup-menu-content").some(m => m.get_paint_visibility() && m.get_parent().opacity == 255)' "the menu"
     eval_js 'let m = imports.ui.main.panelManager.panels.filter(p => p)[0]._context_menu; global._xpSlider = new imports.ui.popupMenu.PopupSliderMenuItem(0.6); m.addMenuItem(global._xpSlider, 0); true' >/dev/null
     wait_js 'find("popup-slider-menu-item").some(s => s.get_paint_visibility() && s.width > 0)' "the slider"
     xdotool mousemove $((600 * SCALE)) $((100 * SCALE)) ;;
   panel-menu)   # the panel's context menu (an applet menu: items, separators, a submenu), opened by a right-click
-    xdotool mousemove $((700 * SCALE)) $((752 * SCALE)) mousemove $((705 * SCALE)) $((753 * SCALE)) click 3
+    open_menu $((705 * SCALE)) $((753 * SCALE)) 3
     wait_js 'find("popup-menu-content").some(m => m.get_paint_visibility() && m.get_parent().opacity == 255)' "the menu"
     # the pointer on an item (its place from the menu: the fifth item's middle)
     xy=$(eval_js 'let i = find("popup-menu-item").filter(a => a.get_paint_visibility() && a.reactive)[3]; let [x, y] = i.get_transformed_position(); Math.round(x + i.width / 2) + " " + Math.round(y + i.height / 2)' | sed "s/^(true, '\"//; s/\"')\$//")
@@ -205,14 +220,15 @@ w = Gtk.Window(title=sys.argv[1]); w.set_default_size(300, 200); w.set_icon_name
     wait_js 'let n = []; (function w(a) { if (a.get_name && a.get_name() == "notification" && a.get_paint_visibility()) n.push(a); for (let c of a.get_children()) w(c); })(global.stage); n.length > 0 && imports.ui.main.messageTray._notificationState == imports.ui.messageTray.State.SHOWN' "the notification" ;;
   workspace-osd)   # the workspace OSD (as on switching workspace)
     xdotool mousemove $((600 * SCALE)) $((300 * SCALE))
-    eval_js 'global._xpOsd = new imports.ui.workspaceOsd.WorkspaceOsd(0); global._xpOsd.display(0, "Workspace 1"); true' >/dev/null
+    # (its hide timer stopped: under load it could be gone before the shot)
+    eval_js 'let o = global._xpOsd = new imports.ui.workspaceOsd.WorkspaceOsd(0); o.display(0, "Workspace 1"); imports.gi.GLib.source_remove(o._timeoutId); o._timeoutId = 0; true' >/dev/null
     wait_js 'find("workspace-switch-osd").some(o => o.get_paint_visibility() && o.width > 0 && o.opacity == 255 && o.get_parent().opacity == 255)' "the OSD" ;;
   resize-popup)   # the size Muffin shows while a terminal-like window is resized (its show-resize-popup signal)
     xdotool mousemove $((600 * SCALE)) $((300 * SCALE))
     eval_js 'let r = new imports.gi.Meta.Rectangle({ x: 200, y: 150, width: 400, height: 300 }); global._xpOsd = new imports.ui.windowManager.ResizePopup(); global._xpOsd.set(r, 80, 24); true' >/dev/null
     wait_js 'find("resize-popup").some(o => o.get_paint_visibility() && o.width > 0)' "the popup" ;;
   menu-checks)   # check boxes and radio buttons in an applet menu, off and on: four items added to the panel menu
-    xdotool mousemove $((700 * SCALE)) $((752 * SCALE)) mousemove $((705 * SCALE)) $((753 * SCALE)) click 3
+    open_menu $((705 * SCALE)) $((753 * SCALE)) 3
     wait_js 'find("popup-menu-content").some(m => m.get_paint_visibility() && m.get_parent().opacity == 255)' "the menu"
     eval_js 'let pm = imports.ui.popupMenu; let m = imports.ui.main.panelManager.panels.filter(p => p)[0]._context_menu;
       [["Check off", pm.OrnamentType.CHECK, false], ["Check on", pm.OrnamentType.CHECK, true], ["Radio off", pm.OrnamentType.DOT, false], ["Radio on", pm.OrnamentType.DOT, true]]
@@ -221,12 +237,13 @@ w = Gtk.Window(title=sys.argv[1]); w.set_default_size(300, 200); w.set_icon_name
     xdotool mousemove $((600 * SCALE)) $((100 * SCALE)) ;;
   volume-osd)   # the volume OSD (the media keys), at 60%
     xdotool mousemove $((600 * SCALE)) $((300 * SCALE))
-    eval_js 'imports.ui.main.osdWindowManager.show(-1, imports.gi.Gio.Icon.new_for_string("audio-volume-medium-symbolic"), null, 60); true' >/dev/null
+    eval_js 'imports.ui.main.osdWindowManager.show(-1, imports.gi.Gio.Icon.new_for_string("audio-volume-medium-symbolic"), null, 60);
+      for (let o of imports.ui.main.osdWindowManager._osdWindows) if (o && o._hideTimeoutId) { imports.gi.GLib.source_remove(o._hideTimeoutId); o._hideTimeoutId = 0; } true' >/dev/null   # (kept shown, as the workspace OSD)
     wait_js 'find("media-keys-osd").some(o => o.get_paint_visibility() && o.opacity == 255 && o.get_parent().opacity == 255)' "the OSD" ;;
   alt-tab)   # Cinnamon's window switcher (its default style, icons+thumbnails: the selected window's
     # thumbnail fades in below), Alt held after one Tab
     xdotool mousemove $((600 * SCALE)) $((100 * SCALE)) keydown alt key Tab
-    wait_js 'find("switcher-list").length == 2 && find("item-box").some(b => b.has_style_pseudo_class("selected")) && find("switcher-list").every(l => l.opacity == 255 && l.get_parent().opacity == 255)' "the switcher" ;;
+    wait_js 'find("switcher-list").length == 2 && switcherItems().some(b => b.has_style_pseudo_class("selected")) && find("switcher-list").every(l => l.opacity == 255 && l.get_parent().opacity == 255)' "the switcher" ;;
   restart-osd)   # the message Cinnamon shows while it restarts (Main.restartCinnamon's InfoOSD)
     xdotool mousemove $((600 * SCALE)) $((100 * SCALE))
     eval_js 'let o = global._xpOsd = new imports.ui.modalDialog.InfoOSD("Restarting Cinnamon..."); o.actor.add_style_class_name("restart-osd"); o.show(); true' >/dev/null
@@ -248,6 +265,7 @@ w = Gtk.Window(title=sys.argv[1]); w.set_default_size(300, 200); w.set_icon_name
     elif [ "$STATE" = password-dialog ]; then   # polkit's: Cinnamon's AuthenticationDialog, as an app asking for admin rights
       eval_js 'global._xpDialog = new imports.ui.polkitAuthenticationAgent.AuthenticationDialog("org.example.test", "Authentication is required to change the system settings.", "cookie", [imports.gi.GLib.get_user_name()]); global._xpDialog._passwordEntry.show(); global._xpDialog.open(); true' >/dev/null
     elif [ "$STATE" = audio-chooser ]; then   # as when a headset is plugged in (cinnamon-settings-daemon's call): headphones, headset, microphone
+      [ "$(eval_js '!!imports.ui.audioDeviceSelection')" = "(true, 'true')" ] || { echo "cinnamon-shot: audio-chooser needs Cinnamon 6.6 (6.8 has no such dialog)" >&2; exit 1; }
       gdbus call --session --dest org.Cinnamon.AudioDeviceSelection --object-path /org/Cinnamon/AudioDeviceSelection \
         --method org.Cinnamon.AudioDeviceSelection.Open "['headphones', 'headset', 'microphone']" >/dev/null
       wait_js 'find("audio-device-selection-dialog").length == 1' "the chooser"
@@ -262,14 +280,14 @@ w = Gtk.Window(title=sys.argv[1]); w.set_default_size(300, 200); w.set_icon_name
   sound-devices)   # the sound applet's right-click menu, its output devices shown (Cinnamon lists them when there are two)
     wait_js 'let a = imports.ui.appletManager.getRunningInstancesForUuid("sound@cinnamon.org")[0]; a && a._selectOutputDeviceItem.actor.visible' "the sound devices"
     set -- $(at 'find("applet-box").filter(b => b._applet && b._applet._uuid == "sound@cinnamon.org")[0]')
-    xdotool mousemove $(($1 - 2 * SCALE)) $2 mousemove $1 $2 click 3
+    open_menu $1 $2 3
     wait_js 'find("popup-menu-content").some(m => m.get_paint_visibility() && m.get_parent().opacity == 255)' "the menu"
     eval_js 'imports.ui.appletManager.getRunningInstancesForUuid("sound@cinnamon.org")[0]._selectOutputDeviceItem.menu.open(false); true' >/dev/null
     wait_js 'imports.ui.appletManager.getRunningInstancesForUuid("sound@cinnamon.org")[0]._selectOutputDeviceItem.menu._getMenuItems().filter(i => i.actor.get_paint_visibility() && i.actor.height > 0).length == 2' "the devices" ;;
   sound-player)   # the sound applet's menu with a (fake) media player playing; the pointer on its play/pause button
     wait_js 'let a = imports.ui.appletManager.getRunningInstancesForUuid("sound@cinnamon.org")[0]; a && Object.keys(a._players).length == 1' "the player"
     set -- $(at 'find("applet-box").filter(b => b._applet && b._applet._uuid == "sound@cinnamon.org")[0]')
-    xdotool mousemove $(($1 - 2 * SCALE)) $2 mousemove $1 $2 click 1
+    open_menu $1 $2 1
     wait_js 'find("sound-player").some(p => p.get_paint_visibility()) && find("popup-menu-content").some(m => m.get_paint_visibility() && m.get_parent().opacity == 255)' "the player controls"
     PLAY='(function () { let r = []; (function w(a) { if (a instanceof imports.gi.St.Button && a.get_paint_visibility() && a.reactive && !a.has_style_pseudo_class("insensitive")) r.push(a); for (let c of a.get_children()) w(c); })(find("sound-player").filter(p => p.get_paint_visibility())[0]); return r.filter(b => b.width < 60 * global.ui_scale)[2]; })()'
     set -- $(at "$PLAY")
@@ -278,7 +296,7 @@ w = Gtk.Window(title=sys.argv[1]); w.set_default_size(300, 200); w.set_icon_name
       [ "$(eval_js "$PLAY.has_style_pseudo_class(\"hover\")")" = "(true, 'true')" ] && break; sleep 0.05
     done ;;
   calendar-events)   # the calendar's popup with today's events
-    xdotool mousemove $((990 * SCALE)) $((752 * SCALE)) mousemove $((992 * SCALE)) $((753 * SCALE)) click 1
+    open_menu $((992 * SCALE)) $((753 * SCALE)) 1
     wait_js 'find("calendar-event-button").filter(b => b.get_paint_visibility()).length == 4 && find("popup-menu-content").some(m => m.get_paint_visibility() && m.get_parent().opacity == 255)' "the events"
     xdotool mousemove $((600 * SCALE)) $((100 * SCALE)) ;;
   crowded-alt-tab)   # Alt-Tab with WINDOWS windows (more than fit across the screen), tabbed to the last: the list scrolled,
@@ -296,12 +314,12 @@ w = Gtk.Window(title=sys.argv[1]); w.set_default_size(300, 200); w.set_icon_name
       for _ in $(seq 40); do [ "$(eval_js 'find("switcher-list").length > 0')" = "(true, 'true')" ] && break 2; sleep 0.05; done
       xdotool keyup alt
     done
-    wait_js 'find("item-box").some(b => b.has_style_pseudo_class("selected")) && find("switcher-list").every(l => l.opacity == 255 && l.get_parent().opacity == 255)' "the switcher"
+    wait_js 'switcherItems().some(b => b.has_style_pseudo_class("selected")) && find("switcher-list").every(l => l.opacity == 255 && l.get_parent().opacity == 255)' "the switcher"
     xdotool key --delay 150 --repeat $((WINDOWS - 2)) Tab
-    wait_js 'find("item-box")['$((WINDOWS - 1))'].has_style_pseudo_class("selected") && !find("switcher-list-item-container")[0].get_transition("anchor-x") && find("switcher-list").length == 2' "the scrolled list" ;;
+    wait_js 'switcherItems()['$((WINDOWS - 1))'].has_style_pseudo_class("selected") && !find("switcher-list-item-container")[0].get_transition("anchor-x") && find("switcher-list").length == 2' "the scrolled list" ;;
   alt-tab-*)   # Alt-Tab in another style (set before Cinnamon started), Alt held after one Tab
     xdotool mousemove $((600 * SCALE)) $((100 * SCALE)) keydown alt key Tab
-    wait_js 'let l = find("switcher-list"); let b = find("item-box"); l.length > 0 && l.every(x => x.opacity == 255 && x.get_parent().opacity == 255) && (b.length == 0 || b.some(x => x.has_style_pseudo_class("selected")))' "the switcher" ;;
+    wait_js 'let l = find("switcher-list"); let b = switcherItems(); l.length > 0 && l.every(x => x.opacity == 255 && x.get_parent().opacity == 255) && (b.length == 0 || b.some(x => x.has_style_pseudo_class("selected")))' "the switcher" ;;
   *) xdotool mousemove $((600 * SCALE)) $((300 * SCALE)) ;;
 esac
 sleep 0.3   # the last repaint (and the default theme's 100ms transitions)
@@ -314,7 +332,8 @@ import -window root "$OUT"
 [ "$STATE" != menu-open ] || eval_js 'let r = []; (function w(a) { if (((a instanceof imports.gi.St.ScrollBar && a.vertical) || a.get_name() == "vhandle") && a.visible && a.width > 0 && a.get_paint_visibility()) { let [x, y] = a.get_transformed_position(); r.push(Math.round(x) + "," + Math.round(y) + "+" + Math.round(a.width) + "x" + Math.round(a.height)); } for (let c of a.get_children()) w(c); })(find("appmenu-background")[0]); r.join(" ")' \
   | sed "s/^(true, '\"//; s/\"')\$//" > "$OUT.scroll"
 # a dialog's frame, its title's text width and its buttons (dialog, run-dialog), device pixels:
-# x,y+width x height, the text width, then each button's x,y+width x height (* when focused)
+# x,y+width x height, the text width, then each button's x,y+width x height (* when focused or the
+# default: 6.8's polkit dialog focuses its password field, its default button keeps XP's ring)
 # the popup's box (panel-menu, tooltip, notification, volume-osd), device pixels: x,y+width x height,
 # then (panel-menu) the highlighted item's
 case "$STATE" in panel-menu|tooltip|notification|volume-osd|workspace-osd|resize-popup|sound-devices|sound-player|calendar-events)
@@ -355,7 +374,7 @@ case "$STATE" in badge)   # the first button's badge: x,y+width x height (device
 esac
 case "$STATE" in alt-tab|alt-tab-*|crowded-alt-tab)   # the switcher list, then each item (* when selected)
   eval_js 'let g = a => { let [x, y] = a.get_transformed_position(); return Math.round(x) + "," + Math.round(y) + "+" + a.width + "x" + a.height; };
-    [g(find("switcher-list")[0])].concat(find("item-box").map(b => g(b) + (b.has_style_pseudo_class("selected") ? "*" : ""))).join(" ")' \
+    [g(find("switcher-list")[0])].concat(switcherItems().map(b => g(b) + (b.has_style_pseudo_class("selected") ? "*" : ""))).join(" ")' \
     | sed "s/^(true, '\"//; s/\"')\$//" > "$OUT.switcher"
   xdotool keyup alt ;;
 esac
@@ -365,7 +384,7 @@ case "$STATE" in restart-osd)
 esac
 case "$STATE" in dialog|run-dialog|end-session|password-dialog|audio-chooser)
   eval_js 'let d = find("dialog")[0]; let t = find("message-dialog-title")[0]; let g = a => { let [x, y] = a.get_transformed_position(); return Math.round(x) + "," + Math.round(y) + "+" + a.width + "x" + a.height; };
-    [g(d), Math.ceil(t.clutter_text.get_layout().get_pixel_extents()[1].width * 1)].concat(find("dialog-button").map(b => g(b) + (b.has_style_pseudo_class("focus") ? "*" : ""))).join(" ")' \
+    [g(d), Math.ceil(t.clutter_text.get_layout().get_pixel_extents()[1].width * 1)].concat(find("dialog-button").map(b => g(b) + (b.has_style_pseudo_class("focus") || b.has_style_pseudo_class("default") ? "*" : ""))).join(" ")' \
     | sed "s/^(true, '\"//; s/\"')\$//" > "$OUT.dialog" ;;
 esac
 # every label shown in the popup or dialog (sound-*, calendar-events, audio-chooser), as JSON in OUT.labels:

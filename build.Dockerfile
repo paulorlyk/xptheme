@@ -36,9 +36,8 @@ RUN python3 -m venv build/venv && build/venv/bin/pip install -q --no-cache-dir p
 COPY xp-luna-for-mint/build.sh ./
 COPY xp-luna-for-mint/tools/ tools/
 ARG XP_BASE=Adwaita
-ARG XP_NO_BORDERS=
 RUN --mount=type=bind,from=msstyles,target=/msstyles \
-    XP_MSSTYLES=/msstyles/luna.msstyles XP_BASE="$XP_BASE" XP_NO_BORDERS="$XP_NO_BORDERS" ./build.sh
+    XP_MSSTYLES=/msstyles/luna.msstyles XP_BASE="$XP_BASE" ./build.sh
 
 FROM base AS classic
 WORKDIR /src/xp-classic-for-mint
@@ -46,9 +45,8 @@ RUN python3 -m venv build/venv && build/venv/bin/pip install -q --no-cache-dir p
 COPY xp-classic-for-mint/build.sh ./
 COPY xp-classic-for-mint/tools/ tools/
 ARG XP_BASE=Adwaita
-ARG XP_NO_BORDERS=
 RUN --mount=type=bind,from=scheme,target=/scheme \
-    XP_SCHEME=/scheme/scheme.theme XP_BASE="$XP_BASE" XP_NO_BORDERS="$XP_NO_BORDERS" ./build.sh
+    XP_SCHEME=/scheme/scheme.theme XP_BASE="$XP_BASE" ./build.sh
 
 FROM base AS pointers
 WORKDIR /src/xp-pointers-for-mint

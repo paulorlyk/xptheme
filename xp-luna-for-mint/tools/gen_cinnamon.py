@@ -428,10 +428,6 @@ def css(th):
            # every applet there (each tray icon is one too): 2 x 4px between icons, the clock 4px from the edge
            f".panel-bottom .panelRight .applet-box {{ padding: {APPLET_PAD[0]}px {APPLET_PAD[1]}px 0 {APPLET_PAD[1]}px; spacing: 0; }}",   # an icon's label (the battery's 90%) right beside it
            ".panel-bottom .panelRight, .panel-bottom .panelRight:ltr { spacing: 0; }",
-           # Cinnamon bug, linuxmint/cinnamon#14184: a crowded panel ellipsizes the layout label
-           # (6.6.x and master since 171b8c7). Remove this rule once that is fixed.
-           "/* the keyboard layout indicator: keep the panel from squeezing its label to \"...\" */",
-           ".panel-status-button .applet-label { min-width: 1.5em; }",
            f".calendar-cinnamon-org-applet .applet-label {{ color: {clock}; }}",
            ""] + popups_css(th) + menu_css(th) + dialog_css(th) + switcher_css(th)
     return "\n".join(out)

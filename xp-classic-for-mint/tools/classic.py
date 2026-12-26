@@ -218,7 +218,7 @@ def gradient(c0, c1, n):
 FIXED_FRAME = True      # every window gets a fixed-size window's 3px frame (frame_geometry)
 
 
-def frame_geometry(sch, borders=True):
+def frame_geometry(sch, framed=True):
     """The window's non-client sizes: frame, caption (iCaptionHeight, then a 1px ButtonFace
     line), caption buttons (iCaptionWidth - 2 by iCaptionHeight - 4, 2px from the caption's top
     and the frame's inner edge, a 2px gap before the close button).
@@ -229,7 +229,7 @@ def frame_geometry(sch, borders=True):
     between; measured on a real XP's Paint) is only drawn when FIXED_FRAME is False."""
     m = sch.need_metrics("the window frame")
     frame = 3 if FIXED_FRAME else m.border_width + 3
-    return {"frame": frame if borders else 0, "caption": m.caption_height,
+    return {"frame": frame if framed else 0, "caption": m.caption_height,
             "button": (m.caption_width - 2, m.caption_height - 4)}
 
 
@@ -244,13 +244,13 @@ def caption_span(sch, f, w, icon=True, buttons=CAPTION_BUTTONS):
     return f + (m.caption_height if icon else 0), w - f - buttons * m.caption_width
 
 
-def window(sch, w, h, active=True, maximized=False, borders=True, pressed=None, icon=True,
+def window(sch, w, h, active=True, maximized=False, pressed=None, icon=True,
            buttons=CAPTION_BUTTONS):
     """The non-client area of an XP Classic window, w x h, its client area ButtonFace. Maximized
-    (or with no borders) the frame is off-screen. Returns an RGB image. `icon` and `buttons`
+    the frame is off-screen. Returns an RGB image. `icon` and `buttons`
     place the caption gradient (caption_span); the buttons drawn are always Muffin's three."""
     from PIL import Image
-    g = frame_geometry(sch, borders and not maximized)
+    g = frame_geometry(sch, not maximized)
     f, ch, (bw, bh) = g["frame"], g["caption"], g["button"]
     img = Image.new("RGB", (w, h), sch.color("ButtonFace"))
     px = img.load()

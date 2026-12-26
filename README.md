@@ -106,7 +106,7 @@ cd xp-luna-for-mint        # or xp-classic-for-mint
 test/widgets.sh            # GTK widgets
 test/screenshot.sh         # window borders in real Muffin
 test/hidpi.sh              # window borders at 1×, 2× and 3×
-test/cinnamon.sh           # the panel and its popups in real Cinnamon, at 1× and 2×; STATES="..." for some
+test/cinnamon.sh           # the panel and its popups in real Cinnamon, at 1× and 2×; STATES="..." for some, JOBS=N shots at once
 ```
 
 The pointers (needs `xvfb xsettingsd python3-gi gir1.2-gtk-3.0`):

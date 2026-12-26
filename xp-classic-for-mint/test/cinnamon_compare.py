@@ -272,7 +272,7 @@ def menu(shot, shot_path):
 def dialog(shot, shot_path):
     """A modal dialog (OUT.png.dialog: its box, the title's width, its buttons; device pixels): a
     fixed-size window's frame (EDGE_RAISED, 1px of ButtonFace), ButtonFace inside; each button a push
-    button (the focused one with the WindowFrame ring), its edges."""
+    button (the focused or default one with the WindowFrame ring), its edges."""
     out = []
     f = open(shot_path + ".dialog").read().split()
     dx, dy, dw, dh = geo(f[0])
@@ -421,9 +421,9 @@ def extras(shot, shot_path, state):
             "calendar-event-summary": (c("MenuText"), "MenuText")})
     if state in ("alt-tab-icons", "alt-tab-thumbnails", "alt-tab-icons-preview", "alt-tab-coverflow", "alt-tab-timeline"):
         out += switcher(shot, shot_path)
-    if state == "alt-tab-preview":   # the windows only: Cinnamon lays no list out (its box at 0,0)
-        x, y, w, h = geo(open(shot_path + ".switcher").read().split()[0])
-        out.append(report((x, y) == (0, 0), f"no switcher list shown (its box at {x},{y})"))
+    if state == "alt-tab-preview":   # the windows only: Cinnamon lays no list out (6.6: its box at 0,0; 6.8: never placed, NaN)
+        place = open(shot_path + ".switcher").read().split()[0].split("+")[0]
+        out.append(report(place in ("0,0", "NaN,NaN"), f"no switcher list shown (its box at {place})"))
     return out
 
 

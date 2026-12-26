@@ -34,15 +34,7 @@ Gradients are resolution independent and stay opaque.
 The side frames are XP's 31-row bitmaps stretched over the window's height,
 one hard-stop gradient per column (nearest sampling, as uxtheme stretches them).
 
-With --no-borders the window has only XP's caption: no side or bottom frame, so
-Muffin's visible side and bottom borders are 0. Electron apps (Slack) hidden to the
-tray come back one visible border to the left of where they were, every time: they
-map with Static gravity and Muffin, unmapping them, puts the client where the frame's
-visible corner was (frame.c, meta_window_destroy_frame). With no side borders they
-only drift upward, and that stops at the top of the work area. Muffin fixed this in
-commit e2cb1fa6 (linuxmint/muffin#902): with that, the option isn't needed.
-
-usage: gen_css.py <assets-dir> <out-file> --msstyles PATH [--no-borders]
+usage: gen_css.py <assets-dir> <out-file> --msstyles PATH
 """
 import sys
 from pathlib import Path
@@ -78,7 +70,7 @@ SLACK = 2
 BTN_MARGIN_R, BTN_MARGIN_L = -3, -1 - SLACK
 
 
-def boxed_buttons(assets, borders):
+def boxed_buttons(assets):
     """box-<name> copies of the caption button bitmaps (gen_assets' btn-*, max-btn-* and their
     inactive- variants) in BTN_W + SLACK px boxes: at 1x the bitmap at SLACK, at 2x/3x pixel-
     enlarged and moved left by Muffin's offset at that scale (maximised windows have no frame
@@ -86,7 +78,7 @@ def boxed_buttons(assets, borders):
     def shift(frame, side, pad):
         return {k: muffin.offsets(1000, frame, (side, side) + pad, (BTN_W + SLACK, BTN_W),
                                   (-1 - SLACK, -3, 0, 0), k) for k in (2, 3)}
-    normal = shift((3, 3, 0, 3), 5, (6, 2)) if borders else shift((0, 0, 0, 0), 8, (5, 3))
+    normal = shift((3, 3, 0, 3), 5, (6, 2))
     maxed = shift((0, 0, 0, 0), 5, (2, 3))
     for src in sorted(assets.glob("*btn-*.png")):
         if "@" in src.name or src.name.startswith("box-"):
@@ -141,7 +133,7 @@ def bottom_frame(pfx, assets):
     return imgs, size, pos
 
 
-def css(assets, th, borders=True):
+def css(assets, th):
     TITLE_ACTIVE = th.sys("CaptionText")
     TITLE_INACTIVE = th.sys("InactiveCaptionText")
     TITLE_SHADOW = msstyles.hexc(th.color("window", key="TextShadowColor"))
@@ -188,11 +180,9 @@ def css(assets, th, borders=True):
         limg, lsize, lpos = side_frame(assets / f"{pfx}frame-left.png", False)
         rimg, rsize, rpos = side_frame(assets / f"{pfx}frame-right.png", True)
         bimg, bsize, bpos = bottom_frame(pfx, assets)
-        if not borders:
-            limg = lsize = lpos = rimg = rsize = rpos = bimg = bsize = bpos = []
         out.append(rule(sel,
             margin="0", border="none", border_radius="0", box_shadow="none", outline="none",
-            padding="0 3px 3px 3px" if borders else "0",
+            padding="0 3px 3px 3px",
             background_color="transparent",
             background_image=", ".join(cimg + bimg + limg + rimg),
             background_repeat="no-repeat",
@@ -211,11 +201,9 @@ def css(assets, th, borders=True):
         out.append(rule(sel,
             # 5px side borders + padding position the buttons (Muffin layout rules
             # in the module docstring); they are transparent and paint nothing.
-            # Without the 3px side frames they take its place (8px), and with no
-            # bottom frame to skew the centring the padding is the maximised one.
             margin="0", box_shadow="none", outline="none", border_radius=f"{CORNER_R}px",
-            border_style="solid", border_color="transparent", border_width="0 5px" if borders else "0 8px",
-            min_height="0", padding="6px 0 2px 0" if borders else "5px 0 3px 0",
+            border_style="solid", border_color="transparent", border_width="0 5px",
+            min_height="0", padding="6px 0 2px 0",
             background_color="transparent", background_image="none"))
         # maximised: buttons 2px from the top; no frame, so no bottom-frame skew
         out.append(rule(sel.replace(f"{W} ", f"{W}.maximized ", 1),
@@ -271,8 +259,6 @@ def css(assets, th, borders=True):
 
 if __name__ == "__main__":
     args, theme = msstyles.from_argv(sys.argv[1:])
-    borders = "--no-borders" not in args
-    args = [x for x in args if x != "--no-borders"]
-    boxed_buttons(Path(args[0]), borders)
+    boxed_buttons(Path(args[0]))
     with open(args[1], "w") as fh:
-        fh.write(css(Path(args[0]), theme, borders))
+        fh.write(css(Path(args[0]), theme))

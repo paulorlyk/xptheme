@@ -208,7 +208,7 @@ def scroll_check(th, shot, shot_path):
 def dialog(th, shot, shot_path):
     """An open modal dialog (its places from OUT.png.dialog, device pixels), DIALOG_W wide: the applet
     menus' raised edge round Btnface (popup_edge), the body Btnface to its bottom row, and each button
-    Button.PushButton over it (state 5 focused, else 1), see button_check."""
+    Button.PushButton over it (state 5 focused or the default, else 1), see button_check."""
     out = []
     fields = open(shot_path + ".dialog").read().split()
     geo = lambda g: tuple(int(v) for v in g.rstrip("*").replace("+", ",").replace("x", ",").split(","))  # noqa: E731
@@ -531,9 +531,9 @@ def extras(th, shot, shot_path, state):
     if state in ("alt-tab-coverflow", "alt-tab-timeline"):   # the title box only
         x, y, w, h = stcheck.geo(open(shot_path + ".switcher").read().split()[0])
         out += popup_edge(th, px, x, y, w, h, "switcher title")
-    if state == "alt-tab-preview":   # the windows only: Cinnamon lays no list out (its box at 0,0)
-        x, y, w, h = stcheck.geo(open(shot_path + ".switcher").read().split()[0])
-        out.append(report((x, y) == (0, 0), f"no switcher list shown (its box at {x},{y})"))
+    if state == "alt-tab-preview":   # the windows only: Cinnamon lays no list out (6.6: its box at 0,0; 6.8: never placed, NaN)
+        place = open(shot_path + ".switcher").read().split()[0].split("+")[0]
+        out.append(report(place in ("0,0", "NaN,NaN"), f"no switcher list shown (its box at {place})"))
     if state in ("sound-devices", "sound-player", "audio-chooser"):
         out += stcheck.labels(shot_path, face)
     if state == "calendar-events":

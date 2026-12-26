@@ -2,7 +2,7 @@
 # Render the theme with Cinnamon's window manager (muffin) on a virtual X server
 # (../shared/test/muffin-shots.sh) and pixel-compare a focused, an unfocused and a maximised
 # window with XP's (test/compare.py).
-# Needs: muffin cinnamon-settings-daemon xvfb imagemagick x11-utils xdotool wmctrl
+# Needs: cinnamon xvfb imagemagick x11-utils xdotool wmctrl dbus
 #
 # usage: test/screenshot.sh [out-dir]   (default: build/test)
 set -euo pipefail

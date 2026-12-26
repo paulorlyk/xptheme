@@ -5,7 +5,6 @@ tools/classic.py from the scheme the theme was built with (build/scheme.path).
 The focused window's frame is at (40, 40), its client an xmessage 254x200 in ButtonFace; the
 unfocused one's at (330, 40). Title text is excluded: Muffin centres it, XP left-aligns it. The
 caption gradient is cairo's, which may round a level differently from GradientFill (tolerance 2).
-A --no-borders build (build/borders says "none") has no frame, like a maximised window.
 
 usage: compare.py <test-dir>      compare.py --close-button   (where screenshot.sh presses)
        compare.py --tall-font <test-dir>   (only the buttons and the caption's height: a title
@@ -24,8 +23,7 @@ import classic  # noqa: E402
 import scheme  # noqa: E402
 
 sch = scheme.load((ROOT / "build/scheme.path").read_text().strip())
-BORDERS = (ROOT / "build/borders").read_text().strip() != "none"
-g = classic.frame_geometry(sch, BORDERS)
+g = classic.frame_geometry(sch)
 F, CH, (BW, BH) = g["frame"], g["caption"], g["button"]
 OX, OY = 40, 40
 W, H = 254 + 2 * F, 200 + F + CH + 1 + F
@@ -80,7 +78,7 @@ if SCALED > 1:
     # pixel-enlarged: frame, buttons and the caption's bottom line (Muffin's HiDPI button offsets,
     # shared/tools/muffin.py, taken back by gen_decorations' @2/@3 bitmaps)
     k = SCALED
-    big = classic.window(sch, W, H, borders=BORDERS).resize((W * k, H * k), Image.NEAREST).load()
+    big = classic.window(sch, W, H).resize((W * k, H * k), Image.NEAREST).load()
     shot = Image.open(test / "windows.png").convert("RGB").load()
     ox, oy = OX * k, OY * k
     right = W - F - 2
@@ -89,16 +87,15 @@ if SCALED > 1:
            range((F + 2) * k, (F + 2 + BH) * k), 0)
     region(f"{k}x: caption's bottom line", shot, big, ox, oy, range(F * k, (W - F) * k),
            range((F + CH) * k, (F + CH + 1) * k), 0)
-    if BORDERS:
-        region(f"{k}x: frame top", shot, big, ox, oy, range(W * k), range(F * k), 0)
-        region(f"{k}x: frame right", shot, big, ox, oy, range((W - F) * k, W * k), range(H * k), 0)
+    region(f"{k}x: frame top", shot, big, ox, oy, range(W * k), range(F * k), 0)
+    region(f"{k}x: frame right", shot, big, ox, oy, range((W - F) * k, W * k), range(H * k), 0)
     sys.exit(0 if all(results) else 1)
 
 if TALL:
     # a title font taller than the button box (Cinnamon's default 'Sans Bold 10' is): the title
     # bar keeps its height and the buttons their place (the title itself may spill: not compared)
     shot = Image.open(test / "windows.png").convert("RGB").load()
-    ref = classic.window(sch, W, H, borders=BORDERS).load()
+    ref = classic.window(sch, W, H).load()
     right = W - F - 2
     xs = (right - BW, right - 2 * BW - 2, right - 3 * BW - 2)
     inside = lambda x, y: F + 2 <= y < F + 2 + BH and any(b <= x < b + BW for b in xs)  # noqa: E731
@@ -109,9 +106,9 @@ if TALL:
 
 shot = Image.open(test / "windows.png").convert("RGB").load()
 pressed = Image.open(test / "pressed.png").convert("RGB").load()
-ref = classic.window(sch, W, H, borders=BORDERS).load()
-ref_off = classic.window(sch, W, 120 + F + CH + 1 + F, active=False, borders=BORDERS).load()
-ref_press = classic.window(sch, W, H, borders=BORDERS, pressed="close").load()
+ref = classic.window(sch, W, H).load()
+ref_off = classic.window(sch, W, 120 + F + CH + 1 + F, active=False).load()
+ref_press = classic.window(sch, W, H, pressed="close").load()
 skip = text_skip(shot, OX, OY, W, sch.color("TitleText"))
 cap = range(F, F + CH)
 results_start = len(results)
@@ -120,20 +117,14 @@ buttons("caption buttons", shot, ref, OX, OY, W, F)
 region("caption's bottom line", shot, ref, OX, OY, range(F, W - F), range(F + CH, F + CH + 1), 0)
 region("close button pressed", pressed, ref_press, OX, OY, range(CLOSE[0], CLOSE[0] + BW),
        range(CLOSE[1], CLOSE[1] + BH), 0)
-if BORDERS:
-    region("frame top", shot, ref, OX, OY, range(W), range(F), 0)
-    region("frame left", shot, ref, OX, OY, range(F), range(H), 0)
-    region("frame right", shot, ref, OX, OY, range(W - F, W), range(H), 0)
-    region("frame bottom", shot, ref, OX, OY, range(W), range(H - F, H), 0)
-else:
-    # no frame: the client reaches the window's edges
-    region("no frame (client at the sides)", shot, ref, OX, OY, list(range(3)) + list(range(W - 3, W)),
-           range(CH + 1, H - 30), 0)
+region("frame top", shot, ref, OX, OY, range(W), range(F), 0)
+region("frame left", shot, ref, OX, OY, range(F), range(H), 0)
+region("frame right", shot, ref, OX, OY, range(W - F, W), range(H), 0)
+region("frame bottom", shot, ref, OX, OY, range(W), range(H - F, H), 0)
 off_skip = text_skip(shot, 330, OY, W, sch.color("InactiveTitleText"))
 region("inactive caption (minus title)", shot, ref_off, 330, OY, range(F, W - F - 3 * BW - 4), cap, 2, off_skip)
 buttons("inactive caption buttons", shot, ref_off, 330, OY, W, F)
-if BORDERS:
-    region("inactive frame top", shot, ref_off, 330, OY, range(W), range(F), 0)
+region("inactive frame top", shot, ref_off, 330, OY, range(W), range(F), 0)
 
 mx_img = Image.open(test / "maximized.png").convert("RGB")
 mx, MW = mx_img.load(), mx_img.size[0]

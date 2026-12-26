@@ -355,9 +355,6 @@ def css(sch):
            f"padding: 0 {TRAY_RIGHT + 1}px 0 {TRAY_ICONS_X + 1}px; spacing: 0; }}",
            ".panel-bottom .panelRight .applet-box:hover { background-color: transparent; }",
            f".panel-bottom .panelRight .applet-box {{ padding: {APPLET_PAD[0]}px {APPLET_PAD[1]}px 0 {APPLET_PAD[1]}px; spacing: 0; }}",
-           # Cinnamon bug, linuxmint/cinnamon#14184 (as Luna's): a crowded panel ellipsizes the layout label
-           "/* the keyboard layout indicator: keep the panel from squeezing its label to \"...\" */",
-           ".panel-status-button .applet-label { min-width: 1.5em; }",
            f".panel-bottom .applet-label, .calendar-cinnamon-org-applet .applet-label {{ color: {sy('ButtonText')}; }}",
            f".panel-bottom .applet-icon, .panel-bottom .system-status-icon {{ color: {sy('ButtonText')}; }}",
            ""] + popups_css(sch) + menu_css(sch) + dialog_css(sch) + switcher_css(sch)

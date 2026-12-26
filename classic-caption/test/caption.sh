@@ -2,7 +2,7 @@
 # The Classic Caption extension in real Cinnamon at each scale (caption-shot.sh), compared with
 # XP's places (caption_compare.py). THEME-DIR is a built XP-Luna-for-Mint or XP-Classic-for-Mint;
 # the comparison runs in that theme's build/venv (Pillow) and reads its build records
-# (msstyles.path or scheme.path, borders). Shots and logs go to OUT-DIR/<scale>x. A last pass,
+# (msstyles.path or scheme.path). Shots and logs go to OUT-DIR/<scale>x. A last pass,
 # OUT-DIR/1x-switched, starts the session in the other XP theme (its build next to this one's,
 # or $FROM) and switches to THEME-DIR before the shots (caption-shot.sh's FROM): the captions must
 # follow a theme change. The two XP themes' frames are the same size, so Muffin keeps each

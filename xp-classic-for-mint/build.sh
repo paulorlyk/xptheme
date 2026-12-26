@@ -1,27 +1,22 @@
 #!/bin/bash
 # Build the XP-Classic theme files into build/XP-Classic-for-Mint, over a base application theme.
 #
-# usage: build.sh --scheme PATH [--base NAME|DIR] [--no-borders]
-#                 (or set $XP_SCHEME, $XP_BASE, XP_NO_BORDERS=1)
+# usage: build.sh --scheme PATH [--base NAME|DIR]
+#                 (or set $XP_SCHEME, $XP_BASE)
 #   PATH is Windows XP's "Windows Classic.theme" (C:\WINDOWS\Resources\Themes). Every colour,
 #   size and font comes from its [Control Panel\Colors] and [Metrics]. The file is only read
 #   from PATH.
 #   --base: the theme XP-Classic inherits the rest of GTK's styling from, by name or folder
 #   (../shared/tools/base.sh). Default Adwaita, GTK's own.
-#   --no-borders: windows get the caption only, no frame (as maximized ones), so Electron apps
-#   hidden to the tray don't come back shifted (a Muffin bug, see tools/gen_decorations.py).
-#   Only needed with a Muffin older than upstream commit e2cb1fa6 (linuxmint/muffin#902).
 set -euo pipefail
 cd "$(dirname "$0")"
 
 SCHEME="${XP_SCHEME:-}"
 BASE="${XP_BASE:-Adwaita}"
-NO_BORDERS="${XP_NO_BORDERS:-}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --scheme) SCHEME="$2"; shift 2 ;;
     --base) BASE="$2"; shift 2 ;;
-    --no-borders) NO_BORDERS=1; shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -41,9 +36,7 @@ PY="$BUILD/venv/bin/python -I"
 
 rm -rf "$OUT"
 mkdir -p "$OUT/gtk-3.0/assets"
-$PY tools/gen_decorations.py "$OUT/gtk-3.0/assets" "$OUT/gtk-3.0/classic-decorations.css" "${SC[@]}" \
-  ${NO_BORDERS:+--no-borders}
-if [ -n "$NO_BORDERS" ]; then echo none; else echo xp; fi > "$BUILD/borders"
+$PY tools/gen_decorations.py "$OUT/gtk-3.0/assets" "$OUT/gtk-3.0/classic-decorations.css" "${SC[@]}"
 # the Themes chooser preview
 $PY tools/gen_thumbnail.py "$OUT/gtk-3.0/thumbnail.png" "${SC[@]}"
 # Application widgets: one generator per classic-*.css, in cascade order (later files win at
