@@ -1,6 +1,6 @@
 # XP-Luna for Cinnamon
 
-Windows XP's Luna Blue look for Cinnamon 6: XP's window borders and caption buttons, Luna's controls in GTK 3 apps (buttons, check boxes, scroll bars, tabs, menus, fields and more), and XP's taskbar and start menu on Cinnamon's panel. GTK 4/libadwaita and GTK 2 apps keep the base theme's look (Adwaita by default).
+Windows XP's Luna Blue look for Cinnamon 6: XP's window borders and caption buttons, Luna's controls in GTK 3 apps (buttons, check boxes, scroll bars, tabs, menus, fields and more), XP's controls in Qt 5 and Qt 6 apps (through [Kvantum](#qt-applications)), and XP's taskbar and start menu on Cinnamon's panel. GTK 4/libadwaita and GTK 2 apps keep the base theme's look (Adwaita by default).
 
 Everything is drawn from Windows XP's own theme file, `luna.msstyles`, which you supply from an XP install (`C:\WINDOWS\Resources\Themes\Luna\luna.msstyles`). This repository contains no Microsoft files: see [Legal](#legal).
 
@@ -61,6 +61,21 @@ Apps with their own header bar (gedit) draw their icon themselves, only if the l
 gsettings set org.cinnamon.desktop.wm.preferences button-layout 'icon,menu:minimize,maximize,close'
 ```
 
+### Qt applications
+
+Both themes include a Kvantum theme (the `Kvantum` folder inside them) that gives Qt 5 and Qt 6 apps XP's controls. Install the theme as above, then Kvantum for both Qt versions (Debian's package names; other releases may differ):
+
+```sh
+sudo apt install qt5-style-kvantum qt6-style-kvantum qt-style-kvantum
+kvantummanager --set XP-Luna-for-Mint                 # or XP-Classic-for-Mint
+```
+
+Then make Qt apps use Kvantum, with one of these:
+- `export QT_STYLE_OVERRIDE=kvantum` in `~/.profile`, then log out and in;
+- if you use `qt5ct` and `qt6ct`: choose the style *kvantum* in each.
+
+Kvantum doesn't follow *System Settings → Themes*: after switching between XP-Luna and XP-Classic, run `kvantummanager --set` with the other name too. Restart open apps. For XP's text sizes, set the font in `qt5ct`/`qt6ct`. Apps that bring their own Qt or style (Flatpaks among them) may ignore it. After rebuilding a theme, copy it again: Kvantum reads the installed copy.
+
 ### Wayland
 
 The themes are made for the X11 session. On Wayland, Cinnamon frames only X11 apps; native apps draw their own title bars, which don't get XP's caption. An app that can also run on X11 gets Cinnamon's title bar that way: start a GTK app with `GDK_BACKEND=x11`, a Qt app with `QT_QPA_PLATFORM=xcb`.
@@ -117,6 +132,7 @@ test/widgets.sh            # GTK widgets
 test/screenshot.sh         # window borders in real Muffin
 test/hidpi.sh              # window borders at 1×, 2× and 3×
 test/csd.sh                # dialogs and windows that draw their own frame
+test/kvantum.sh            # Qt 5 and Qt 6 controls at 1×, 2× and 3×
 test/cinnamon.sh           # the panel and its popups in real Cinnamon, at 1× and 2×; STATES="..." for some, JOBS=N shots at once
 ```
 
@@ -127,7 +143,7 @@ xp-pointers-for-mint/test/pointers.sh                          # every pointer o
 xp-pointers-for-mint/build/venv/bin/python -I xp-pointers-for-mint/test/shots.py SCREENSHOT...   # the shadow against your own unscaled real-XP screenshots
 ```
 
-They need (Debian/Mint): `xvfb imagemagick x11-utils xdotool wmctrl xsettingsd muffin cinnamon cinnamon-settings-daemon libglib2.0-bin python3-gi python3-gi-cairo gir1.2-gtk-3.0`. The sound and calendar states of `test/cinnamon.sh` also need `pulseaudio pulseaudio-utils evolution-data-server gir1.2-ecal-2.0 gir1.2-edataserver-1.2 gir1.2-ical-3.0`: they run a fake sound server, a fake media player and a local calendar, nothing of yours. Classic's tests also run with `test/synthetic.theme`, its fake scheme, so they work without XP's file.
+They need (Debian/Mint): `xvfb imagemagick x11-utils xdotool wmctrl xsettingsd muffin cinnamon cinnamon-settings-daemon libglib2.0-bin python3-gi python3-gi-cairo gir1.2-gtk-3.0`. The sound and calendar states of `test/cinnamon.sh` also need `pulseaudio pulseaudio-utils evolution-data-server gir1.2-ecal-2.0 gir1.2-edataserver-1.2 gir1.2-ical-3.0`: they run a fake sound server, a fake media player and a local calendar, nothing of yours. `test/kvantum.sh` needs only `python3-pyqt5 python3-pyqt6 qt5-style-kvantum qt6-style-kvantum fonts-dejavu-core`. Classic's tests also run with `test/synthetic.theme`, its fake scheme, so they work without XP's file.
 
 How the themes differ from XP is in `DIFFERENCES.md`, what is still to do in `TODO.md`. `shared/` holds the code both themes use.
 

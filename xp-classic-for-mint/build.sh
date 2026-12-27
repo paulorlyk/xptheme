@@ -51,6 +51,9 @@ done
 } > "$OUT/gtk-3.0/classic.css"
 # the desktop theme (Cinnamon's panel and popups: St, not GTK)
 $PY tools/gen_cinnamon.py "$OUT/cinnamon" "${SC[@]}"
+
+# the Kvantum theme, for Qt 5 and Qt 6 applications
+$PY tools/gen_kvantum.py "$OUT/Kvantum" XP-Classic-for-Mint "${SC[@]}"
 # the tests use the same file as their reference
 realpath "$SCHEME" > "$BUILD/scheme.path"
 

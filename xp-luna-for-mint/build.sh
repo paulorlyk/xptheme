@@ -70,6 +70,9 @@ echo "$BASE_CSS" > "$BUILD/base.css"
 # the desktop theme (Themes > Desktop): Cinnamon's panel, start button, window list and tray
 $PY tools/gen_cinnamon.py "$OUT/cinnamon" "${MS[@]}"
 
+# the Kvantum theme, for Qt 5 and Qt 6 applications
+$PY tools/gen_kvantum.py "$OUT/Kvantum" XP-Luna-for-Mint "${MS[@]}"
+
 cat > "$OUT/index.theme" <<EOF
 [Desktop Entry]
 Type=X-GNOME-Metatheme

@@ -15,7 +15,7 @@ Both themes:
 - Desktop: a notification's close button is half transparent until hovered (Cinnamon's JS sets its opacity; XP's is always solid).
 - Desktop: the start menu keeps Cinnamon's layout: one header across the whole menu, and the user's name can't sit beside the picture.
 - The window icon and the left-aligned title need the optional caption extension (Muffin draws no icon and centres the title).
-- Apps with their own header bar have no XP frame, but their dialogs do. On Wayland native apps draw their own title bars, which aren't XP's. GTK 4, Qt and Electron apps keep their own look.
+- Apps with their own header bar have no XP frame, but their dialogs do. On Wayland native apps draw their own title bars, which aren't XP's. GTK 4 and Electron apps keep their own look.
 - The caption extension copies XP's looks, not its behaviour: the icon opens the window menu only with the `menu:…` button layout (Muffin's invisible menu button under it), double-clicking it doesn't close the window, and a right-to-left window's caption isn't mirrored (XP puts the icon at the right).
 - Desktop: Alt-Tab is Cinnamon's layout (XP shows one title, in a sunken box under the icons); the slider's thumb is a circle (Cinnamon draws it).
 
@@ -37,6 +37,19 @@ Classic:
 - Desktop: the focused window button's checkerboard is drawn at XP's 160×28 (St stretches a picture smoothly): crowded buttons and other panel heights blur it.
 - Desktop: the start menu has Cinnamon's symbolic icons (XP's are 16-colour tiles), and the user's name is centred over the sidebar (XP's is 10px from the left).
 - Desktop: the start menu's scroll thumb has a fractional length, so its bottom edge is blended.
+
+Qt apps (Kvantum), both themes:
+- A disabled control is its normal look at 70% opacity (fixed in Kvantum), not XP's grey or Classic's embossed text.
+- No pressed look for check boxes and radio buttons, and Classic's pressed buttons don't shift their label.
+- Buttons are at least 80px wide (XP's: 75). Drop-down lists and fields are 22px (Luna) and 24px (Classic) high, spin arrows 10×10.
+- A focused drop-down list has a dotted rectangle, not XP's highlighted text, and its arrow looks pressed as long as the list is open (XP's: while the mouse button is down). A focused editable list's arrow doesn't light up under the pointer.
+- The default button's ring stays while it is hovered or pressed.
+- The spin arrow at the end of the range is greyed (XP's stays live). At a scroll bar's end the arrow doesn't react.
+- A progress bar's text is beside or above the bar; with a very small font it is on it. The last block can be cut.
+- Tree lines are solid (XP's are dotted).
+- Column headers have no left edge of their own: Luna's hovered one is squared off there.
+- MDI windows' captions and frames are simplified, and Qt's dials, dock titles and tab close buttons, which XP doesn't have, are drawn plainly.
+- At 2× and 3×, Qt 6 smooths what Kvantum tiles: progress blocks, and Classic's checkerboards (scroll bar tracks, checked tool buttons). At fractional scales every edge is a little soft.
 
 Pointers (XP-Pointers):
 - The text (I-beam) and crosshair pointers are black with a 1px white outline: X pointers can't invert the screen under them, as XP's do. As on XP, they have no shadow.
