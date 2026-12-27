@@ -57,34 +57,6 @@ function windowScale() {
     return screen && screen.get_setting('gdk-window-scaling-factor', v) ? Math.max(v.get_int(), 1) : 1;
 }
 
-// Xwayland's scale: how many of the window's X (protocol) pixels make one stage pixel. 1 on X11
-// and wherever Xwayland isn't scaled; Muffin 6.8 scales it when the compositor runs scaled
-// framebuffers, and then draws frames in X pixels (theme sizes × windowScale) that the stage
-// shows 1/xscale the size. Muffin has no API for it, so compare the client's X size with its
-// stage size. That costs an X round trip, so it is kept per window until the monitors change
-// (the only thing that changes Muffin's Xwayland scale), not asked again at every resize step.
-function xwaylandScale(caption, clientWidth) {
-    if (!Meta.is_wayland_compositor())
-        return 1;
-    if (caption.xscale)
-        return caption.xscale;
-    if (clientWidth <= 0)
-        return 1;
-    try {
-        // GdkX11 has a 3.0 and a 4.0 typelib: ask for GTK 3's, the one Muffin's frames use
-        if (!imports.gi.versions.GdkX11)
-            imports.gi.versions.GdkX11 = '3.0';
-        if (!caption.xwin)
-            caption.xwin = imports.gi.GdkX11.X11Window.foreign_new_for_display(Gdk.Display.get_default(),
-                                                                    caption.win.get_xwindow());
-        let [, , w] = caption.xwin.get_geometry();
-        caption.xscale = Math.max(Math.round(w / clientWidth), 1);
-        return caption.xscale;
-    } catch (e) {
-        return 1;
-    }
-}
-
 function themeProvider() {
     let name = gtkSettings.gtk_theme_name;
     return name ? Gtk.CssProvider.get_named(name, null) : Gtk.CssProvider.get_default();
@@ -264,11 +236,6 @@ class Caption {
         // second finds nothing changed
         on(win, 'size-changed', () => this.resized());
         on(actor, 'notify::size', () => this.resized());
-        // on Wayland an X11 window's picture is added after the window is created: stay above it
-        on(actor, 'actor-added', (_, child) => {
-            if (child !== this.box)
-                actor.set_child_above_sibling(this.box, null);
-        });
         this.destroyId = actor.connect('destroy', () => this.destroy(true));
         this.waiting = fresh;
         if (fresh)
@@ -281,12 +248,11 @@ class Caption {
 
     // The window's own 16px icon (Muffin's mini icon, from _NET_WM_ICON or WM_HINTS), or, when
     // it has none, the icon Cinnamon's window list shows for it: XP always draws one.
-    _ensureIcon(scale) {   // scale: stage pixels per theme pixel
+    _ensureIcon(scale) {
         if (!this.icon || this.iconScale !== scale) {
             if (this.icon)
                 this.icon.destroy();
-            this.icon = St.TextureCache.get_default().bind_cairo_surface_property(this.win, 'mini-icon',
-                                                                               Math.max(Math.round(ICON * scale), 1));
+            this.icon = St.TextureCache.get_default().bind_cairo_surface_property(this.win, 'mini-icon', ICON * scale);
             // pixel-doubled at 2x/3x, as the themes' bitmaps
             this.icon.set_content_scaling_filters(Clutter.ScalingFilter.NEAREST, Clutter.ScalingFilter.NEAREST);
             this.iconScale = scale;
@@ -347,10 +313,7 @@ class Caption {
         let tiled = !maximized && ![Meta.TileMode.NONE, Meta.TileMode.MAXIMIZED].includes(win.tile_mode);
         let s = styles(!win.appears_focused, maximized ? 'maximized' : tiled ? 'tiled' : null);
         let titleScale = type === Meta.FrameType.UTILITY || type === Meta.FrameType.MENU ? SMALL : 1;
-        // theme pixels -> X pixels (scale) -> stage pixels (/ xscale)
-        let xscale = xwaylandScale(this, client.width);
-        let stage = scale / xscale;
-        let width = Math.trunc(frame.width / stage), height = Math.trunc(top / stage);
+        let width = Math.trunc(frame.width / scale), height = Math.trunc(top / scale);
         let m = metrics(s, titleScale);
         let g = geometry(win, m, width, height, scale);
         // the theme's places, or ones from its caption (see the top)
@@ -361,7 +324,7 @@ class Caption {
         let iconX = (g.leftFree ? g.contentLeft : g.leftEnd) + im.l;
         let iconY = g.buttonY + Math.trunc((g.bh - ICON) / 2) + im.t - im.b;
         this.state = {
-            scale, stage, s, titleScale, height, iconY,
+            scale, s, titleScale, height, iconY,
             textX: hasIcon ? iconX + ICON + tm.l : iconX,
             textRight: g.titleRight - tm.r,
         };
@@ -372,17 +335,17 @@ class Caption {
             this.box.hide();
         else
             this.box.show();
-        let icon = hasIcon ? this._ensureIcon(stage) : null;
+        let icon = hasIcon ? this._ensureIcon(scale) : null;
         for (let a of [this.icon, this.fallback])
             if (a && a !== icon)
                 a.hide();
         if (icon) {
-            if (icon === this.fallback && this.fallbackScale !== stage) {
+            if (icon === this.fallback && this.fallbackScale !== scale) {
                 // Cinnamon's icon is ICON at St's scale: size it as the caption is
-                icon.set_size(Math.round(ICON * stage), Math.round(ICON * stage));
-                this.fallbackScale = stage;
+                icon.set_size(ICON * scale, ICON * scale);
+                this.fallbackScale = scale;
             }
-            icon.set_position(Math.round(iconX * stage), Math.round(iconY * stage));
+            icon.set_position(iconX * scale, iconY * scale);
             // a window narrower than icon and buttons (XP's minimum width never allows one): the
             // icon is shown only whole, before the title's room ends (the gap before the
             // right-hand buttons: Muffin's title edge, titleRight, can be inside a theme's button
@@ -399,7 +362,7 @@ class Caption {
     _updateTitle(width, top) {
         let st = this.state, title = this.win.get_title() || '';
         let room = st.textRight - st.textX;
-        let key = [title, st.textX, st.iconY, top, st.scale, st.stage, st.titleScale].join('|');
+        let key = [title, st.textX, st.iconY, top, st.scale, st.titleScale].join('|');
         if (key === this.titleKey && st.s === this.titleStyle && !this.titleCut && this.titleWidth <= room)
             return;
         this.titleKey = key;
@@ -407,7 +370,7 @@ class Caption {
         this.titleWidth = title ? titleLayout(st, title).get_pixel_extents()[1].width : 0;
         this.titleCut = this.titleWidth > room;
         let end = st.textX + Math.min(this.titleWidth, Math.max(room, 0)) + SPACING;   // SPACING: for a shadow or overhang
-        this.area.set_size(Math.min(width, Math.ceil(end * st.stage)), top);
+        this.area.set_size(Math.min(width, end * st.scale), top);
         this.area.queue_repaint();
     }
 
@@ -439,7 +402,7 @@ class Caption {
                 // scale, which would otherwise be replaced)
                 let target = cr.getTarget();
                 let [dx, dy] = target.getDeviceScale();
-                target.setDeviceScale(dx * st.stage, dy * st.stage);
+                target.setDeviceScale(dx * st.scale, dy * st.scale);
                 let y = st.iconY + Math.trunc((ICON - logical.height) / 2);
                 Gtk.render_layout(st.s.title, cr, st.textX, y, layout);
             }
@@ -455,7 +418,6 @@ class Caption {
             Meta.later_remove(this.laterId);
             this.laterId = 0;
         }
-        this.xwin = null;
         if (!actorGone) {
             this.actor.disconnect(this.destroyId);
             this.box.destroy();
@@ -509,8 +471,6 @@ function track(actor, fresh) {
 
 function refreshAll() {
     styleCache.clear();
-    for (let c of overlays.values())
-        c.xscale = 0;
     _layoutWidget = null;   // a new Pango context, at the screen's new resolution
     for (let c of overlays.values())
         c.update();
@@ -519,21 +479,14 @@ function refreshAll() {
 function init(metadata) {
 }
 
-// GTK (the frames, their screen and settings) exists only with Muffin's X11 display: from the
-// start in an X11 session, once Xwayland is up in a Wayland one (Muffin draws frames only for
-// X11 clients; Wayland clients draw their own title bars and are left alone).
-let gtkSignals = [];
-
-function startGtk() {
-    let screen = Gdk.Screen.get_default();
-    if (hideProvider || !screen)
-        return;
+function enable() {
+    wmPrefs = new Gio.Settings({ schema_id: 'org.cinnamon.desktop.wm.preferences' });
     gtkSettings = Gtk.Settings.get_default();
     hideProvider = new Gtk.CssProvider();
     hideProvider.load_from_data(HIDE_CSS);
-    Gtk.StyleContext.add_provider_for_screen(screen, hideProvider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), hideProvider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
     restyleFrames();
-    let on = (obj, sig, fn) => gtkSignals.push([obj, obj.connect(sig, fn)]);
+    let on = (obj, sig, fn) => globalSignals.push([obj, obj.connect(sig, fn)]);
     // not the window manager's map: Muffin doesn't send it for a window that starts minimized or is
     // first shown while workspaces switch
     on(global.display, 'window-created', (display, win) => track(win.get_compositor_private(), true));
@@ -545,36 +498,18 @@ function startGtk() {
         track(actor, false);
 }
 
-function stopGtk() {
-    for (let [obj, id] of gtkSignals)
+function disable() {
+    for (let [obj, id] of globalSignals)
         obj.disconnect(id);
-    gtkSignals = [];
+    globalSignals = [];
     for (let c of [...overlays.values()])
         c.destroy(false);
     overlays.clear();
     styleCache.clear();
     _layoutWidget = null;
-    if (hideProvider) {
-        let screen = Gdk.Screen.get_default();
-        if (screen)
-            Gtk.StyleContext.remove_provider_for_screen(screen, hideProvider);
-        hideProvider = null;
-        restyleFrames();
-    }
+    Gtk.StyleContext.remove_provider_for_screen(Gdk.Screen.get_default(), hideProvider);
+    hideProvider = null;
+    restyleFrames();
     gtkSettings = null;
-}
-
-function enable() {
-    wmPrefs = new Gio.Settings({ schema_id: 'org.cinnamon.desktop.wm.preferences' });
-    globalSignals.push([global.display, global.display.connect('x11-display-opened', () => startGtk())]);
-    globalSignals.push([global.display, global.display.connect('x11-display-closing', () => stopGtk())]);
-    startGtk();
-}
-
-function disable() {
-    for (let [obj, id] of globalSignals)
-        obj.disconnect(id);
-    globalSignals = [];
-    stopGtk();
     wmPrefs = null;
 }

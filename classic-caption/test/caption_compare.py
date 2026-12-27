@@ -186,13 +186,6 @@ def caption_shown(shot_name, title, k):
     report(n == 0, f"{shot_name}, {title}: its caption", f"{n} of the icon's {len(solid)} opaque px differ")
 
 
-if (SHOTS / "wayland.json").exists():        # wayland-shot.sh's
-    print(f"{THEME.name}, Wayland")
-    for name in ("wayland", "restored"):
-        caption_shown(name, "Untitled - Notepad (X11)", 1)
-    sys.exit(0 if all(results) else 1)
-
-
 titles = json.loads((SHOTS / "titles.json").read_text())
 first = load("windows.png")
 # a window that hasn't drawn its first frame shows nothing, caption included (Muffin's frame

@@ -27,9 +27,8 @@ Other themes draw that button, and the icon goes after it.
 - **The title** is drawn the way Muffin draws it: the theme's colour, shadow and font, with Cinnamon's *titlebar-font* setting. A long title is cut short with "…" before the buttons.
 - **In narrow windows** the icon is drawn only if it fits whole, and the title is left out if not even "…" fits.
 - **HiDPI:** works at 1×, 2× and 3×.
-- **Wayland:** in the Wayland session it changes only X11 apps (through Xwayland), whose title bars Cinnamon draws. Native Wayland apps draw their own title bars, which the extension can't change.
 
-Tested with Cinnamon 6.6 and 6.8, on X11 and Wayland.
+Tested with Cinnamon 6.6 and 6.8 on X11. The Wayland session isn't supported.
 
 ## For theme authors
 
@@ -63,8 +62,6 @@ Muffin reads only `label.title`'s top and bottom margins (for the title bar's he
 test/caption.sh ../xp-luna-for-mint/build/XP-Luna-for-Mint      # shots in xp-luna-for-mint/build/test-caption
 SCALES=1 test/caption.sh ../xp-classic-for-mint/build/XP-Classic-for-Mint
 ```
-
-Its last pass checks an X11 app in a nested Wayland session (`test/wayland-shot.sh THEME-DIR OUT-DIR`; needs `xwayland`).
 
 ## AI use
 

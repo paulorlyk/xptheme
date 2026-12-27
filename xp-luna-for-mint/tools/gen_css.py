@@ -31,8 +31,7 @@ linear-gradients with hard colour stops instead of repeating bitmaps: GTK 3 rend
 blend with transparency, which made the caption semi-transparent at 2x scaling.
 Gradients are resolution independent and stay opaque.
 
-Muffin frames only X11 windows. GTK 3 apps that draw their own frame, which on Wayland is all of
-them, get the same one from client_side().
+GTK 3 dialogs and windows that draw their own frame get the same one from client_side().
 
 The side frames are XP's 31-row bitmaps stretched over the window's height,
 one hard-stop gradient per column (nearest sampling, as uxtheme stretches them).
@@ -267,34 +266,12 @@ NOTCH_R = 5        # the largest corner radius that leaves XP's opaque pixels wh
 
 
 def client_side(assets, th):
-    """The same frame on GTK windows with GTK's own title bar (shared/tools/csd.py). GTK places the
-    buttons without Muffin's offsets, so they are plain bitmaps."""
-    for pfx, state in (("", 1), ("inactive-", 2)):
-        for name, img in gen_assets.buttons(th, state).items():
-            save(img, assets, pfx + name)
-
+    """The same frame on GTK windows that draw their own (shared/tools/csd.py)."""
     def painted(*parts, height):
         imgs, size, pos = (sum((q[i] for q in parts), []) for i in range(3))
         return dict(background_color="transparent", background_image=", ".join(imgs), background_repeat="no-repeat",
                     background_size=", ".join(s.replace("{h}", f"{height}px") for s in size),
                     background_position=", ".join(pos), background_clip="border-box", background_origin="border-box")
-
-    def image(button, state, maximized):
-        name = f"max-btn-{'restore' if button == 'maximize' else button}" if maximized else f"btn-{button}"
-        return a(f"inactive-{name}-normal" if state == "inactive" else f"{name}-{'prelight' if state == 'hover' else state}")
-
-    def bar(state, kind):
-        """The caption: XP stretches its middle, widened here so that scaling it stays sharp, and
-        tiles a maximized one's (GTK centres the tiles: up to 6 levels off)."""
-        left, mid, right = (Image.open(assets / f"{state}{kind}title-{n}.png").convert("RGBA") for n in ("left", "tile", "right"))
-        if not kind:
-            mid = mid.resize((mid.width * 400, mid.height), Image.NEAREST)
-        img = Image.new("RGBA", (left.width + mid.width + right.width, left.height))
-        for part, x in ((left, 0), (mid, left.width), (right, left.width + mid.width)):
-            img.paste(part, (x, 0))
-        save(csd.widened(img), assets, f"{state}csd-{kind}title")
-        return csd.caption_image(a(f"{state}csd-{kind}title"), left.width, right.width, img.height,
-                                 "repeat" if kind else "stretch")
 
     def framed(state):
         """A small window with the frame's middle colours on every side (the sides' vary by a few levels)."""
@@ -317,17 +294,12 @@ def client_side(assets, th):
 
     states = ("", "inactive-")
     return csd.rules(
-        BOOST, frame=gen_assets.SIDE, radius=NOTCH_R,
-        caption=[bar(s, "") for s in states],
+        BOOST, frame=gen_assets.SIDE, height=TITLE_H, radius=NOTCH_R,
         deco=[painted(caption(s, "", assets), bottom_frame(s, assets),
                       side_frame(assets / f"{s}frame-left.png", False),
                       side_frame(assets / f"{s}frame-right.png", True), height=TITLE_H) for s in states],
         rings=[csd.ring(framed(s), gen_assets.SIDE) for s in states],
         top_rings=[csd.ring(framed(s), gen_assets.SIDE, top=True) for s in states],
-        maxbar=[bar(s, "max-") for s in states], title_gap=-4,
-        # the close button 5px from the frame's right edge, 2px from the screen's when maximised
-        bars=((TITLE_H, gen_assets.BTN_Y, 5 - gen_assets.SIDE), (MAX_TITLE_H, gen_assets.MAX_BTN_Y, 2)),
-        button=(BTN_W, BTN_W), gaps={"maximize": 2, "close": 2}, image=image,
         title=dict(color=th.sys("CaptionText"),
                    text_shadow=f"1px 1px {msstyles.hexc(th.color('window', key='TextShadowColor'))}",
                    font_family='"Trebuchet MS", "DejaVu Sans", sans-serif', font_weight="bold", font_size="10pt"),
