@@ -131,7 +131,6 @@ cd xp-luna-for-mint        # or xp-classic-for-mint
 test/widgets.sh            # GTK widgets
 test/screenshot.sh         # window borders in real Muffin
 test/hidpi.sh              # window borders at 1×, 2× and 3×
-test/csd.sh                # dialogs and windows that draw their own frame
 test/kvantum.sh            # Qt 5 and Qt 6 controls at 1×, 2× and 3×
 test/cinnamon.sh           # the panel and its popups in real Cinnamon, at 1× and 2×; STATES="..." for some, JOBS=N shots at once
 ```

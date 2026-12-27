@@ -31,8 +31,6 @@ linear-gradients with hard colour stops instead of repeating bitmaps: GTK 3 rend
 blend with transparency, which made the caption semi-transparent at 2x scaling.
 Gradients are resolution independent and stay opaque.
 
-GTK 3 dialogs and windows that draw their own frame get the same one from client_side().
-
 The side frames are XP's 31-row bitmaps stretched over the window's height,
 one hard-stop gradient per column (nearest sampling, as uxtheme stretches them).
 
@@ -45,12 +43,10 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # python -I omits the script dir
 sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "shared/tools"))   # ninegrid, gtkcss
-import csd  # noqa: E402
 import gen_assets  # noqa: E402
 import msstyles  # noqa: E402
 import muffin  # noqa: E402
 import ninegrid  # noqa: E402
-from lunacss import BOOST, save  # noqa: E402
 
 W = "window.ssd"
 DECO = f"{W} decoration"
@@ -259,51 +255,7 @@ def css(assets, th):
             out.append(rule(f"{b}:active, {b}:backdrop:active, {b}:hover:active",
                             background_image=a(f"box-{m}btn-{f}-pressed")))
 
-    return "\n".join(out + client_side(assets, th))
-
-
-NOTCH_R = 5        # the largest corner radius that leaves XP's opaque pixels whole
-
-
-def client_side(assets, th):
-    """The same frame on GTK windows that draw their own (shared/tools/csd.py)."""
-    def painted(*parts, height):
-        imgs, size, pos = (sum((q[i] for q in parts), []) for i in range(3))
-        return dict(background_color="transparent", background_image=", ".join(imgs), background_repeat="no-repeat",
-                    background_size=", ".join(s.replace("{h}", f"{height}px") for s in size),
-                    background_position=", ".join(pos), background_clip="border-box", background_origin="border-box")
-
-    def framed(state):
-        """A small window with the frame's middle colours on every side (the sides' vary by a few levels)."""
-        f, size = gen_assets.SIDE, 40
-        img = Image.new("RGBA", (size, size))
-        part = lambda n: Image.open(assets / f"{state}{n}.png").convert("RGBA")  # noqa: E731
-        left, right, mid = part("frame-left"), part("frame-right"), part("frame-bottom")
-        bl, br = part("frame-bottom-left"), part("frame-bottom-right")
-        for i in range(f):
-            img.paste(left.getpixel((i, left.height // 2)), (i, 0, i + 1, size))
-            img.paste(right.getpixel((i, right.height // 2)), (size - f + i, 0, size - f + i + 1, size))
-        for y in range(f):
-            img.paste(mid.getpixel((mid.width // 2, y)), (f, size - f + y, size - f, size - f + y + 1))
-        img.paste(bl.crop((0, bl.height - f, f, bl.height)), (0, size - f))
-        img.paste(br.crop((br.width - f, br.height - f, br.width, br.height)), (size - f, size - f))
-        cap = th.draw("window", "caption", 1 if not state else 2, (size, TITLE_H)).convert("RGBA").crop((0, 0, size, f))
-        for y in range(f):
-            img.paste(cap.getpixel((size // 2, y)), (0, y, size, y + 1))
-        return img
-
-    states = ("", "inactive-")
-    return csd.rules(
-        BOOST, frame=gen_assets.SIDE, height=TITLE_H, radius=NOTCH_R,
-        deco=[painted(caption(s, "", assets), bottom_frame(s, assets),
-                      side_frame(assets / f"{s}frame-left.png", False),
-                      side_frame(assets / f"{s}frame-right.png", True), height=TITLE_H) for s in states],
-        rings=[csd.ring(framed(s), gen_assets.SIDE) for s in states],
-        top_rings=[csd.ring(framed(s), gen_assets.SIDE, top=True) for s in states],
-        title=dict(color=th.sys("CaptionText"),
-                   text_shadow=f"1px 1px {msstyles.hexc(th.color('window', key='TextShadowColor'))}",
-                   font_family='"Trebuchet MS", "DejaVu Sans", sans-serif', font_weight="bold", font_size="10pt"),
-        title_inactive=dict(color=th.sys("InactiveCaptionText"), text_shadow="none"))
+    return "\n".join(out)
 
 
 if __name__ == "__main__":

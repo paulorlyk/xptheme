@@ -25,8 +25,6 @@ Layout (Muffin, src/ui/theme.c):
     the boxes 2px wider than the buttons; each bitmap sits where XP puts it in its box.
 
 Maximized windows have no frame (XP pushes it off-screen).
-
-GTK 3 dialogs and windows that draw their own frame get the same one from client_side().
 """
 import sys
 from pathlib import Path
@@ -34,8 +32,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # python -I omits the script dir
 import classic  # noqa: E402
 import scheme  # noqa: E402
-from classiccss import BOOST, rule, save, scaled, write  # noqa: E402
-import csd  # noqa: E402  (../shared/tools, put on the path by classiccss)
+from classiccss import rule, scaled, write  # noqa: E402
 import muffin  # noqa: E402  (../shared/tools, put on the path by classiccss)
 from PIL import Image  # noqa: E402
 
@@ -199,32 +196,7 @@ def css(sch, assets):
                     font_family=f'"{font.face}", sans-serif', font_weight=weight,
                     font_size=f"{abs(font.height)}px", font_style="italic" if font.italic else "normal"))
     out.append(rule(f"{BAR}:backdrop label.title, {BAR} label.title:backdrop", color=sch.hex("InactiveTitleText")))
-    return out + client_side(sch, dict(font_family=f'"{font.face}", sans-serif', font_weight=weight,
-                                       font_size=f"{abs(font.height)}px",
-                                       font_style="italic" if font.italic else "normal"))
-
-
-def client_side(sch, font):
-    """The same frame on GTK windows that draw their own (shared/tools/csd.py)."""
-    g = classic.frame_geometry(sch, True)
-    f, ch = g["frame"], g["caption"]
-
-    def rings(active):
-        return classic.RAISED + [classic.ring("ActiveBorder" if active else "InactiveBorder")] * (f - 3) \
-            + [classic.ring("ButtonFace")]
-
-    def deco(active):
-        """Lines around the edge, not nested rectangles: a filled one would show through a
-        transparent window."""
-        imgs, sizes, pos = (v[:3] for v in frame_layers(sch, f, ch, active))      # the caption's
-        line = (solid(sch.hex("ButtonFace")), f"calc(100% - {2 * f}px) 1px", f"{f}px {f + ch}px")
-        return classic.edge_css(sch, classic.sided(rings(active)), extra=[*zip(imgs, sizes, pos), line])
-
-    windows = [classic.window(sch, 80, 80, active).convert("RGBA") for active in (True, False)]
-    return csd.rules(BOOST, frame=f, height=f + ch + 1, deco=(deco(True), deco(False)),
-                     rings=[csd.ring(w, f) for w in windows], top_rings=[csd.ring(w, f, top=True) for w in windows],
-                     title=dict(color=sch.hex("TitleText"), text_shadow="none", **font),
-                     title_inactive=dict(color=sch.hex("InactiveTitleText"), text_shadow="none"))
+    return out
 
 
 if __name__ == "__main__":
