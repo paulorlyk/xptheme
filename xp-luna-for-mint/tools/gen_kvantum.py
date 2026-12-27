@@ -89,7 +89,7 @@ def fields(art, th):
         for part in ("up", "down"):
             # Kvantum also shows the disabled one at the end of the range, where XP doesn't
             for name in (part, {"up": "plus", "down": "minus"}[part]):
-                art.wide(f"spin-{name}-{state}", th.draw("spin", part, i, (SPIN, 10)), th.draw("spin", part, i, (10, 10)))
+                art.wide(f"spin-{name}-{state}", *(th.draw("spin", part, i, (w, 10)) for w in (SPIN, 10)))
 
 
 def ranges(art, th):

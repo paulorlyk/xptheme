@@ -15,7 +15,7 @@ import gen_checks  # noqa: E402
 import scheme  # noqa: E402
 
 # this file has the shared module's name, but runs as __main__
-from kvantum_compare import blank, check, filters, on_back, unchecked  # noqa: E402
+from kvantum_compare import blank, check, markers, on_back, unchecked  # noqa: E402
 
 EXACT = (1, 1)
 sch = scheme.Scheme((ROOT / "build/scheme.path").read_text().strip())
@@ -153,7 +153,7 @@ wanted["tree-minus"] = lambda size, _: (glyph(False), *EXACT)
 
 def pieces(run):
     thumb = classic.thumb(sch, (11, 21), "bottom")
-    w, x = (14, 64) if filters(run) else (10, 66)
+    w, x = (14, 64) if markers(run) else (10, 66)
     return [("slider-horizontal", thumb, None, 1), ("slider-vertical", thumb.transpose(T), None, 1)] + [
         ("spin", classic.glyph_button(sch, (w, 10), classic.arrow(d, 5)).convert("RGBA"), (x, y), 1)
         for d, y in (("up", 2), ("down", 12))]

@@ -26,8 +26,6 @@ SHADOW_DEPTH = 5                 # room for the popup shadow, each side
 ARROW = 9                        # the arrow indicators' box
 CLOSE = ("##...##", ".##.##.", "..###..", "..###..", ".##.##.", "##...##")
 CLEAR = (0, 0, 0, 0)
-AWAY = 1000
-FINE = 4
 
 
 def rgb(colour):
@@ -96,7 +94,7 @@ class Art:
 
     def __init__(self):
         self.names, self.out, self.y, self.w = set(), [], 0, 1
-        self.shifts = set()
+        self.markers = {}
 
     def raw(self, name, body, size):
         """`body(x, y)`: SVG drawn from that corner."""
@@ -122,27 +120,23 @@ class Art:
                        for x, y, w, h, c in rects(img, along))
 
     def wide(self, name, img, narrow):
-        """A picture wider than the square Kvantum gives it, centred on it: the parts beside the
-        square are drawn inside it and moved out by a filter, which Qt doesn't count in the object's
-        bounds. Qt before 6.7 has no filters: it draws the parts where they are, and `narrow`, the
-        square's size, over everything; that one a filter moves out of sight."""
+        """A picture wider than the square Kvantum gives it, centred on it. `narrow`, the square's
+        size, is drawn first and `img` over it, as two markers on an invisible path: Qt doesn't
+        count a marker's offset (refX) in the object's bounds, so they may reach past the square.
+        Qt before 6.7 has no markers and shows `narrow`."""
         img, narrow = img.convert("RGBA"), narrow.convert("RGBA")
         n, h = narrow.size
-        left = (img.width - n) // 2
-        right = img.width - n - left
-
-        def moved(part, x, y, dx):
-            # Qt draws what it filters at 1x and scales that smoothly: so at FINE times the size, scaled back
-            self.shifts.add(dx)
-            big = part.resize((part.width * FINE, part.height * FINE), Image.Resampling.NEAREST)
-            return (f'<g transform="scale({1 / FINE})"><g filter="url(#shift{dx})">'
-                    f'{self._paths(big, x * FINE, y * FINE)}</g></g>')
+        left, half = (img.width - n) // 2, (img.width + 1) // 2
 
         def body(x, y):
-            return (self._paths(img.crop((left, 0, left + n, h)), x, y)
-                    + moved(img.crop((0, 0, left, h)), x, y, -left)
-                    + moved(img.crop((left + n, 0, img.width, h)), x + n - right, y, right)
-                    + moved(narrow, x, y, AWAY))
+            out = self._paths(narrow, x, y)
+            for start, end in ((0, half), (half, img.width)):
+                part = self._paths(img.crop((start, 0, end, h)), 0, 0)
+                mark = (f'markerUnits="userSpaceOnUse" orient="0" markerWidth="{end - start}" markerHeight="{h}" '
+                        f'refX="{left - start}" refY="0">{part}</marker>')
+                key = self.markers.setdefault(mark, f"part{len(self.markers)}")
+                out += f'<path d="M{x} {y}h1" fill="none" stroke="none" marker-start="url(#{key})"/>'
+            return out
         self.raw(name, body, narrow.size)
 
     def blank(self, *names, size=(1, 1)):
@@ -166,11 +160,9 @@ class Art:
             self.put(interior or name, img.crop((l, t, w - r, h - b)))
 
     def svg(self):
-        # (a filter's region, in parts of what it moves, holds the move and no more; AWAY's leaves it)
-        shifts = "".join(f'<filter id="shift{dx}" x="-2" y="0" width="5" height="1"><feOffset dx="{dx * FINE}" dy="0"/>'
-                         "</filter>" for dx in sorted(self.shifts))
+        defs = "".join(f'<marker id="{key}" {mark}' for mark, key in self.markers.items())
         return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.y}" '
-                f'viewBox="0 0 {self.w} {self.y}">\n<defs>{shifts}</defs>\n' + "\n".join(self.out) + "\n</svg>\n")
+                f'viewBox="0 0 {self.w} {self.y}">\n<defs>{defs}</defs>\n' + "\n".join(self.out) + "\n</svg>\n")
 
 
 # --- pictures both themes draw alike ----------------------------------------------------------

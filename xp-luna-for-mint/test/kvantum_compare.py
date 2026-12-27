@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT.parent / "shared/tools"), str(ROOT.parent / "shared/test")]
 from PIL import Image  # noqa: E402
 import msstyles  # noqa: E402
-from kvantum_compare import blank, check, filters, on_back, unchecked  # noqa: E402
+from kvantum_compare import blank, check, markers, on_back, unchecked  # noqa: E402
 
 # (the module of the same name is the shared one: this file runs as __main__)
 EXACT = (1, 1)
@@ -138,7 +138,7 @@ wanted |= {"combo-normal": combo(1), "combo-hover": combo(2), "combo-focus": com
 
 def pieces(run):
     thumb = th._source("trackbar", "thumbright", None, 1).convert("RGBA")
-    w, x = (15, 64) if filters(run) else (10, 66)
+    w, x = (15, 64) if markers(run) else (10, 66)
     return [("slider-vertical", thumb, None, 1), ("slider-horizontal", thumb.transpose(T), None, 1),
             ("spin", th.draw("spin", "up", 1, (w, 10)).convert("RGBA"), (x, 1), 1),
             ("spin", th.draw("spin", "down", 1, (w, 10)).convert("RGBA"), (x, 11), 1)]

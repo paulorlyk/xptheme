@@ -47,8 +47,8 @@ def _place(shot, part, scale):
     return best
 
 
-def filters(run):
-    """Whether this Qt draws SVG filters, so spin buttons at full width."""
+def markers(run):
+    """Whether this Qt draws SVG markers, so spin buttons at full width."""
     return (run[0], run[2]) >= (6, 7)
 
 

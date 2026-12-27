@@ -41,7 +41,8 @@ Classic:
 Qt apps (Kvantum), both themes:
 - A disabled control is its normal look at 70% opacity (fixed in Kvantum), not XP's grey or Classic's embossed text.
 - No pressed look for check boxes and radio buttons, and Classic's pressed buttons don't shift their label.
-- Buttons are at least 80px wide (XP's: 75). Drop-down lists and fields are 22px (Luna) and 24px (Classic) high, spin arrows 10×10.
+- Buttons are at least 80px wide (XP's: 75). Drop-down lists and fields are 22px (Luna) and 24px (Classic) high.
+- Up/down buttons are 10px high each, however tall the field is, and in Classic 14px wide (XP's: 16). In Qt before 6.7, Qt 5 included, they are only 10px wide in both.
 - A focused drop-down list has a dotted rectangle, not XP's highlighted text, and its arrow looks pressed as long as the list is open (XP's: while the mouse button is down). A focused editable list's arrow doesn't light up under the pointer.
 - The default button's ring stays while it is hovered or pressed.
 - The spin arrow at the end of the range is greyed (XP's stays live). At a scroll bar's end the arrow doesn't react.
